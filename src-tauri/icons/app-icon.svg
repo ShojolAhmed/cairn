@@ -1,0 +1,39 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2B2723"/>
+      <stop offset="1" stop-color="#151311"/>
+    </linearGradient>
+    <linearGradient id="stoneA" x1="248" y1="696" x2="776" y2="832" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F2E9DA"/>
+      <stop offset="1" stop-color="#D8CAB3"/>
+    </linearGradient>
+    <linearGradient id="stoneB" x1="338" y1="512" x2="686" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#63AC9E"/>
+      <stop offset="1" stop-color="#3B7D72"/>
+    </linearGradient>
+    <linearGradient id="stoneC" x1="422" y1="356" x2="602" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0BC66"/>
+      <stop offset="1" stop-color="#D6953A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(512 556) rotate(90) scale(392)">
+      <stop offset="0" stop-color="#4E9A8C" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#4E9A8C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#glow)"/>
+  <rect x="64.5" y="64.5" width="895" height="895" rx="215.5" stroke="#F4EADB" stroke-opacity="0.1"/>
+  <ellipse cx="512" cy="826" rx="264" ry="30" fill="#0B0A09" fill-opacity="0.45"/>
+  <!-- Base stone -->
+  <path d="M236 724C236 676 314 642 428 638H600C714 642 788 676 788 724C788 784 700 822 512 822C324 822 236 784 236 724Z" fill="url(#stoneA)"/>
+  <path d="M270 714C296 684 358 664 430 662H594C666 664 728 684 754 714" stroke="#FFF8EC" stroke-opacity="0.45" stroke-width="14" stroke-linecap="round"/>
+  <!-- Middle stone -->
+  <path d="M330 562C330 518 398 488 512 488C626 488 694 518 694 562C694 612 622 644 512 644C402 644 330 612 330 562Z" fill="url(#stoneB)"/>
+  <path d="M366 552C392 528 446 512 512 512C578 512 632 528 658 552" stroke="#BFE3DA" stroke-opacity="0.4" stroke-width="12" stroke-linecap="round"/>
+  <!-- Top stone -->
+  <path d="M414 396C414 360 458 336 512 336C566 336 610 360 610 396C610 434 568 458 512 458C456 458 414 434 414 396Z" fill="url(#stoneC)"/>
+  <path d="M448 384C464 368 486 358 512 358C538 358 560 368 576 384" stroke="#FFE8BF" stroke-opacity="0.55" stroke-width="10" stroke-linecap="round"/>
+  <!-- Horizon mark -->
+  <path d="M304 250C372 214 448 196 512 196C576 196 652 214 720 250" stroke="#E9DFCE" stroke-opacity="0.14" stroke-width="16" stroke-linecap="round"/>
+</svg>

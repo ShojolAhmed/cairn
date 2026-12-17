@@ -1,0 +1,23 @@
+[package]
+name = "cairn-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cairn — a calm, extensible AI desktop workspace."
+
+[lib]
+name = "cairn_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+cairn-core = { path = "../crates/cairn-core" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+open = "5"

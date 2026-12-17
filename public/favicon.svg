@@ -1,0 +1,25 @@
+<svg width="64" height="64" viewBox="64 64 896 896" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2B2723"/>
+      <stop offset="1" stop-color="#151311"/>
+    </linearGradient>
+    <linearGradient id="stoneA" x1="248" y1="696" x2="776" y2="832" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F2E9DA"/>
+      <stop offset="1" stop-color="#D8CAB3"/>
+    </linearGradient>
+    <linearGradient id="stoneB" x1="338" y1="512" x2="686" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#63AC9E"/>
+      <stop offset="1" stop-color="#3B7D72"/>
+    </linearGradient>
+    <linearGradient id="stoneC" x1="422" y1="356" x2="602" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0BC66"/>
+      <stop offset="1" stop-color="#D6953A"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#bg)"/>
+  <ellipse cx="512" cy="826" rx="264" ry="30" fill="#0B0A09" fill-opacity="0.45"/>
+  <path d="M236 724C236 676 314 642 428 638H600C714 642 788 676 788 724C788 784 700 822 512 822C324 822 236 784 236 724Z" fill="url(#stoneA)"/>
+  <path d="M330 562C330 518 398 488 512 488C626 488 694 518 694 562C694 612 622 644 512 644C402 644 330 612 330 562Z" fill="url(#stoneB)"/>
+  <path d="M414 396C414 360 458 336 512 336C566 336 610 360 610 396C610 434 568 458 512 458C456 458 414 434 414 396Z" fill="url(#stoneC)"/>
+</svg>

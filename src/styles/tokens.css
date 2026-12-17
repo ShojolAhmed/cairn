@@ -1,0 +1,217 @@
+/* ==========================================================================
+   Cairn design tokens
+   Warm editorial workspace: sunlit ivory & sand in light, deep charcoal &
+   spruce in dark. Every surface, line, and syntax colour is defined here so
+   components never hard-code a theme value.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+  --font-ui: "Manrope Variable", "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Newsreader Variable", "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", ui-monospace,
+    "SFMono-Regular", Consolas, monospace;
+
+  /* Shape & motion */
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 130ms;
+  --dur: 190ms;
+  --dur-slow: 280ms;
+  --titlebar-h: 44px;
+
+  /* Surfaces — light */
+  --bg: #f5f0e7;
+  --bg-deep: #efe9dd;
+  --sidebar-bg: #ece5d8;
+  --titlebar-bg: #ece5d8;
+  --surface: #fffcf6;
+  --surface-raised: #fffdf9;
+  --surface-subtle: #f8f3ea;
+  --surface-muted: #f1ebe0;
+  --surface-hover: #ebe4d7;
+  --input-bg: #fffdfa;
+  --sidebar-hover: rgba(46, 38, 28, 0.055);
+  --sidebar-active: rgba(30, 107, 95, 0.115);
+
+  /* Ink — light */
+  --ink: #27221c;
+  --ink-soft: #4b4339;
+  --muted: #6e6559;
+  --subtle: #958b7d;
+
+  /* Lines — light */
+  --line: rgba(48, 39, 28, 0.1);
+  --line-strong: rgba(48, 39, 28, 0.17);
+  --line-faint: rgba(48, 39, 28, 0.06);
+
+  /* Accent — spruce */
+  --accent: #1e6b5f;
+  --accent-hover: #18594f;
+  --accent-strong: #14554b;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(30, 107, 95, 0.1);
+  --accent-soft-strong: rgba(30, 107, 95, 0.17);
+  --accent-border: rgba(30, 107, 95, 0.28);
+
+  /* Reasoning — amber */
+  --amber: #b87a28;
+  --amber-ink: #7a511c;
+  --amber-ink-soft: #65471f;
+  --amber-soft: #f7ecd8;
+  --amber-soft-strong: #efdcb9;
+  --amber-border: rgba(184, 122, 40, 0.28);
+
+  /* Status */
+  --danger: #b5482f;
+  --danger-ink: #9a3723;
+  --danger-solid: #b5482f;
+  --danger-solid-ink: #ffffff;
+  --danger-soft: #fae8e2;
+  --danger-border: rgba(181, 72, 47, 0.28);
+  --success: #2f7d5b;
+  --success-soft: #e4f2ea;
+  --success-border: rgba(47, 125, 91, 0.28);
+
+  /* Overlays & shadows */
+  --overlay: rgba(36, 29, 21, 0.38);
+  --shadow-xs: 0 1px 2px rgba(48, 39, 28, 0.06);
+  --shadow-sm: 0 2px 8px rgba(48, 39, 28, 0.07);
+  --shadow-md: 0 12px 30px rgba(48, 39, 28, 0.13), 0 2px 7px rgba(48, 39, 28, 0.06);
+  --shadow-lg: 0 24px 60px rgba(38, 30, 22, 0.2), 0 6px 16px rgba(38, 30, 22, 0.09);
+  --shadow-xl: 0 32px 84px rgba(30, 24, 18, 0.27), 0 8px 22px rgba(30, 24, 18, 0.1);
+  --ring: 0 0 0 3px rgba(30, 107, 95, 0.16);
+
+  /* Chat specifics */
+  --user-bubble: #e9e1d2;
+  --user-bubble-ink: #2a241d;
+  --user-bubble-border: rgba(48, 39, 28, 0.09);
+  --code-bg: #f2ece1;
+  --code-bar: #eae3d6;
+  --inline-code-bg: rgba(48, 39, 28, 0.065);
+  --scrollbar: rgba(48, 39, 28, 0.22);
+  --scrollbar-hover: rgba(48, 39, 28, 0.36);
+
+  /* Tones for provider marks and idea icons */
+  --tone-spruce: #1e6b5f;
+  --tone-spruce-soft: rgba(30, 107, 95, 0.12);
+  --tone-amber: #a96b1f;
+  --tone-amber-soft: rgba(184, 122, 40, 0.16);
+  --tone-plum: #7a4a82;
+  --tone-plum-soft: rgba(122, 74, 130, 0.13);
+  --tone-slate: #415e82;
+  --tone-slate-soft: rgba(65, 94, 130, 0.13);
+  --tone-stone: #6c6256;
+  --tone-stone-soft: rgba(108, 98, 86, 0.14);
+
+  /* Syntax highlighting */
+  --hl-keyword: #9b3d6b;
+  --hl-string: #2c7558;
+  --hl-number: #a45b1e;
+  --hl-title: #1f5f8b;
+  --hl-comment: #8b8172;
+  --hl-attr: #8a5a1e;
+  --hl-tag: #9b3d6b;
+  --hl-built: #6a4c93;
+  --hl-meta: #8b8172;
+  --hl-delete: #b5482f;
+  --hl-add: #2f7d5b;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #191714;
+  --bg-deep: #141210;
+  --sidebar-bg: #151310;
+  --titlebar-bg: #151310;
+  --surface: #24211c;
+  --surface-raised: #28241f;
+  --surface-subtle: #201d19;
+  --surface-muted: #2b2722;
+  --surface-hover: #322d27;
+  --input-bg: #1e1b17;
+  --sidebar-hover: rgba(244, 234, 220, 0.06);
+  --sidebar-active: rgba(116, 191, 174, 0.13);
+
+  --ink: #f1eae0;
+  --ink-soft: #d2c8ba;
+  --muted: #a59b8d;
+  --subtle: #7b7266;
+
+  --line: rgba(244, 234, 220, 0.09);
+  --line-strong: rgba(244, 234, 220, 0.16);
+  --line-faint: rgba(244, 234, 220, 0.05);
+
+  --accent: #74bfae;
+  --accent-hover: #8acdbd;
+  --accent-strong: #9ad8c9;
+  --accent-ink: #10201c;
+  --accent-soft: rgba(116, 191, 174, 0.13);
+  --accent-soft-strong: rgba(116, 191, 174, 0.22);
+  --accent-border: rgba(116, 191, 174, 0.3);
+
+  --amber: #e6ae58;
+  --amber-ink: #f0c27a;
+  --amber-ink-soft: #d8bc94;
+  --amber-soft: rgba(230, 174, 88, 0.1);
+  --amber-soft-strong: rgba(230, 174, 88, 0.18);
+  --amber-border: rgba(230, 174, 88, 0.24);
+
+  --danger: #e6846b;
+  --danger-ink: #f09b86;
+  --danger-solid: #d9644a;
+  --danger-solid-ink: #1c0f0c;
+  --danger-soft: rgba(213, 95, 67, 0.13);
+  --danger-border: rgba(230, 132, 107, 0.28);
+  --success: #6fc29b;
+  --success-soft: rgba(111, 194, 155, 0.12);
+  --success-border: rgba(111, 194, 155, 0.26);
+
+  --overlay: rgba(6, 5, 4, 0.62);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.55), 0 8px 18px rgba(0, 0, 0, 0.35);
+  --shadow-xl: 0 34px 90px rgba(0, 0, 0, 0.62), 0 10px 24px rgba(0, 0, 0, 0.4);
+  --ring: 0 0 0 3px rgba(116, 191, 174, 0.2);
+
+  --user-bubble: #2e3b36;
+  --user-bubble-ink: #f0e9de;
+  --user-bubble-border: rgba(138, 205, 190, 0.16);
+  --code-bg: #131210;
+  --code-bar: #1c1a17;
+  --inline-code-bg: rgba(244, 234, 220, 0.08);
+  --scrollbar: rgba(244, 234, 220, 0.18);
+  --scrollbar-hover: rgba(244, 234, 220, 0.3);
+
+  --tone-spruce: #7fc7b7;
+  --tone-spruce-soft: rgba(116, 191, 174, 0.16);
+  --tone-amber: #e6b566;
+  --tone-amber-soft: rgba(230, 174, 88, 0.16);
+  --tone-plum: #c99ad0;
+  --tone-plum-soft: rgba(180, 128, 190, 0.16);
+  --tone-slate: #8fb3dc;
+  --tone-slate-soft: rgba(126, 163, 206, 0.16);
+  --tone-stone: #b9ac9b;
+  --tone-stone-soft: rgba(185, 172, 155, 0.14);
+
+  --hl-keyword: #e29bc0;
+  --hl-string: #9bd6b5;
+  --hl-number: #e8b27c;
+  --hl-title: #9fc9ef;
+  --hl-comment: #857c70;
+  --hl-attr: #e6c07f;
+  --hl-tag: #e29bc0;
+  --hl-built: #c9aeea;
+  --hl-meta: #857c70;
+  --hl-delete: #f09b86;
+  --hl-add: #8fd4ad;
+}

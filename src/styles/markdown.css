@@ -1,0 +1,425 @@
+/* Editorial prose for assistant replies, fenced code blocks, tables, and syntax colours. */
+
+.markdown {
+  font-family: var(--font-display);
+  font-size: 16.4px;
+  line-height: 1.68;
+  letter-spacing: 0.002em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown p {
+  margin: 0 0 0.82em;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 1.25em 0 0.45em;
+  font-family: var(--font-display);
+  font-weight: 620;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+}
+
+.markdown h1 {
+  font-size: 1.5em;
+}
+
+.markdown h2 {
+  font-size: 1.3em;
+}
+
+.markdown h3 {
+  font-size: 1.13em;
+}
+
+.markdown h4 {
+  font-size: 1em;
+  font-weight: 680;
+}
+
+.markdown h5,
+.markdown h6 {
+  font-family: var(--font-ui);
+  font-size: 0.82em;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.markdown strong {
+  font-weight: 690;
+  color: var(--ink);
+}
+
+.markdown em {
+  font-style: italic;
+}
+
+.markdown del {
+  color: var(--muted);
+}
+
+.markdown a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.markdown a:hover {
+  color: var(--accent-strong);
+  text-decoration-color: var(--accent-strong);
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0.2em 0 0.9em;
+  padding-left: 1.4em;
+}
+
+.markdown li {
+  margin: 0.3em 0;
+  padding-left: 0.15em;
+}
+
+.markdown li::marker {
+  color: var(--subtle);
+  font-family: var(--font-ui);
+  font-size: 0.88em;
+  font-weight: 650;
+}
+
+.markdown li > p {
+  margin: 0.3em 0;
+}
+
+.markdown li > ul,
+.markdown li > ol {
+  margin: 0.25em 0 0.35em;
+}
+
+.markdown ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.25em;
+}
+
+.markdown .task-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.markdown input[type="checkbox"] {
+  margin-top: 0.42em;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.markdown blockquote {
+  margin: 1em 0;
+  padding: 0.08em 0 0.08em 1em;
+  border-left: 2px solid var(--accent-border);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown hr {
+  height: 1px;
+  margin: 1.45em 0;
+  border: 0;
+  background: var(--line);
+}
+
+.markdown :not(pre) > code {
+  padding: 0.1em 0.36em;
+  font-family: var(--font-mono);
+  font-size: 0.79em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  background: var(--inline-code-bg);
+  border: 1px solid var(--line-faint);
+  border-radius: 5px;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+}
+
+.markdown a code {
+  color: inherit;
+}
+
+/* Fenced code blocks ------------------------------------------------------- */
+.code-block {
+  margin: 0.95em 0;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  box-shadow: var(--shadow-xs);
+}
+
+.code-block__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px 4px 13px;
+  background: var(--code-bar);
+  border-bottom: 1px solid var(--line);
+}
+
+.code-block__lang {
+  font-family: var(--font-ui);
+  font-size: 10.3px;
+  font-weight: 760;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.code-block__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 630;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.code-block__copy:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.code-block__copy.is-copied {
+  color: var(--success);
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 13px 15px 14px;
+  overflow-x: auto;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 12.7px;
+  line-height: 1.64;
+  color: var(--ink-soft);
+  tab-size: 2;
+}
+
+.code-block pre code {
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+/* Tables ------------------------------------------------------------------- */
+.markdown table {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  max-width: 100%;
+  margin: 1em 0;
+  overflow-x: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 12.8px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  background: var(--surface);
+}
+
+.markdown thead {
+  background: var(--surface-muted);
+}
+
+.markdown th,
+.markdown td {
+  padding: 8px 11px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.markdown th {
+  font-weight: 700;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.markdown tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdown tbody tr:hover td {
+  background: var(--surface-subtle);
+}
+
+/* Remote images are blocked for privacy; alt text is shown in a quiet note. */
+.md-image-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0.25em 0;
+  padding: 4px 9px;
+  font-family: var(--font-ui);
+  font-size: 11.6px;
+  font-weight: 550;
+  color: var(--muted);
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.md-image-note__hint {
+  color: var(--subtle);
+}
+
+/* Streaming caret ---------------------------------------------------------- */
+.markdown.is-streaming
+  > :is(p, ul, ol, h1, h2, h3, h4, blockquote, table):last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 0.95em;
+  margin-left: 4px;
+  vertical-align: -0.1em;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: caret-blink 1.1s steps(1) infinite;
+}
+
+/* Syntax highlighting (highlight.js class names) --------------------------- */
+.markdown .hljs-comment,
+.markdown .hljs-quote {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.markdown .hljs-keyword,
+.markdown .hljs-selector-tag,
+.markdown .hljs-literal,
+.markdown .hljs-doctag,
+.markdown .hljs-name,
+.markdown .hljs-tag {
+  color: var(--hl-keyword);
+}
+
+.markdown .hljs-string,
+.markdown .hljs-regexp,
+.markdown .hljs-meta .hljs-string,
+.markdown .hljs-char.escape_ {
+  color: var(--hl-string);
+}
+
+.markdown .hljs-number,
+.markdown .hljs-symbol,
+.markdown .hljs-bullet,
+.markdown .hljs-link,
+.markdown .hljs-selector-id,
+.markdown .hljs-template-variable {
+  color: var(--hl-number);
+}
+
+.markdown .hljs-title,
+.markdown .hljs-section,
+.markdown .hljs-title.function_,
+.markdown .hljs-title.class_,
+.markdown .hljs-title.class_.inherited__ {
+  color: var(--hl-title);
+}
+
+.markdown .hljs-built_in,
+.markdown .hljs-builtin-name,
+.markdown .hljs-type,
+.markdown .hljs-class .hljs-title {
+  color: var(--hl-built);
+}
+
+.markdown .hljs-attr,
+.markdown .hljs-attribute,
+.markdown .hljs-property,
+.markdown .hljs-params,
+.markdown .hljs-selector-class,
+.markdown .hljs-variable.language_,
+.markdown .hljs-variable.constant_ {
+  color: var(--hl-attr);
+}
+
+.markdown .hljs-variable,
+.markdown .hljs-template-tag {
+  color: var(--ink-soft);
+}
+
+.markdown .hljs-punctuation,
+.markdown .hljs-operator {
+  color: var(--muted);
+}
+
+.markdown .hljs-meta {
+  color: var(--hl-meta);
+}
+
+.markdown .hljs-deletion {
+  color: var(--hl-delete);
+}
+
+.markdown .hljs-addition {
+  color: var(--hl-add);
+}
+
+.markdown .hljs-emphasis {
+  font-style: italic;
+}
+
+.markdown .hljs-strong {
+  font-weight: 700;
+}
+
+.markdown .hljs-link {
+  text-decoration: underline;
+}
