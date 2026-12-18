@@ -626,8 +626,7 @@
   height: 24px;
   margin-right: var(--space-1);
   border: 0;
-  /* Concentric corners: 4px + 4px row inset = 8px outer radius. */
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   opacity: 0;
@@ -847,7 +846,7 @@
   width: 100%;
   max-width: 680px;
   margin-top: var(--space-5);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   text-align: left;
   background: var(--surface-raised);
   border: 1px solid var(--amber-border);
@@ -862,8 +861,7 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  /* Concentric corners: 4px tile + 12px card inset = 16px outer radius. */
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-md);
   color: var(--amber-ink);
   background: var(--amber-soft);
 }
@@ -904,7 +902,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -937,8 +935,7 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  /* Concentric corners: 4px tile + 12px card inset = 16px outer radius. */
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-md);
 }
 
 .suggestion__text {
@@ -1269,8 +1266,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-md);
-  /* Concentric corners: 8px controls + 16px inset = 24px outer radius. */
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
   transition:
     border-color var(--dur-fast) ease,
     box-shadow var(--dur-fast) ease;

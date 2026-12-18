@@ -13,11 +13,9 @@
   max-width: none;
   max-height: none;
   padding: 0;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-3xl);
   overflow: hidden;
   background: var(--surface-raised);
-  /* The top-bar close button is 32px with an 8px radius, inset 8px from the
-     modal edges: 8px + 8px = the 16px modal radius. */
 }
 
 .settings {
@@ -138,7 +136,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  height: 48px;
+  height: 44px;
   padding: 0 var(--space-2);
   border-bottom: 1px solid var(--line-faint);
   background: var(--surface-raised);
@@ -207,10 +205,10 @@
 
 .settings-section {
   margin: 0 var(--space-6) var(--space-4);
-  padding: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-4);
   background: var(--surface-subtle);
   border: 1px solid var(--line);
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-xl);
 }
 
 .settings-section--danger {
@@ -268,7 +266,7 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-2) var(--space-2);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface-raised);
   text-align: left;
   transition:
@@ -291,7 +289,7 @@
   display: flex;
   width: 100%;
   height: 64px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--line);
 }
@@ -573,8 +571,7 @@
   padding: var(--space-3) var(--space-3);
   background: var(--surface-subtle);
   border: 1px solid var(--line);
-  /* Concentric corners: 8px icon + 12px inset = 20px outer radius. */
-  border-radius: calc(var(--radius-md) + var(--space-3));
+  border-radius: var(--radius-xl);
   min-width: 0;
 }
 
@@ -876,7 +873,7 @@ code.path-row__value {
   }
 
   .settings__topbar {
-    height: 48px;
+    height: 40px;
   }
 }
 
@@ -892,7 +889,7 @@ code.path-row__value {
   }
 
   .settings__topbar {
-    height: 48px;
+    height: 38px;
   }
 
   .panel-title {
@@ -901,7 +898,7 @@ code.path-row__value {
 
   .settings-section {
     margin-bottom: var(--space-3);
-    padding: var(--space-3);
+    padding: var(--space-3) var(--space-4) var(--space-4);
   }
 
   .theme-preview {
