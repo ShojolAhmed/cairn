@@ -125,7 +125,7 @@
 .markdown .task-list-item {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .markdown input[type="checkbox"] {
@@ -162,7 +162,7 @@
   color: var(--ink);
   background: var(--inline-code-bg);
   border: 1px solid var(--line-faint);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   white-space: break-spaces;
   overflow-wrap: anywhere;
 }
@@ -176,7 +176,7 @@
   margin: 0.95em 0;
   background: var(--code-bg);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   font-family: var(--font-ui);
   box-shadow: var(--shadow-xs);
@@ -186,9 +186,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 34px;
-  padding: 4px 6px 4px 13px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
   background: var(--code-bar);
   border-bottom: 1px solid var(--line);
 }
@@ -205,11 +205,11 @@
 .code-block__copy {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   height: 25px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--muted);
   font-family: var(--font-ui);
@@ -229,7 +229,7 @@
 
 .code-block pre {
   margin: 0;
-  padding: 13px 15px 14px;
+  padding: var(--space-4) var(--space-4) var(--space-4);
   overflow-x: auto;
   background: transparent;
   border: 0;
@@ -254,22 +254,24 @@
 }
 
 /* Tables ------------------------------------------------------------------- */
-.markdown table {
-  display: block;
-  width: max-content;
-  min-width: 100%;
-  max-width: 100%;
+.markdown .table-wrap {
   margin: 1em 0;
+  max-width: 100%;
   overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.markdown table {
+  width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
   font-family: var(--font-ui);
   font-size: 12.8px;
   line-height: 1.5;
   letter-spacing: 0;
-  background: var(--surface);
+  background: transparent;
 }
 
 .markdown thead {
@@ -278,7 +280,7 @@
 
 .markdown th,
 .markdown td {
-  padding: 8px 11px;
+  padding: var(--space-2) var(--space-3);
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--line-faint);
@@ -303,16 +305,16 @@
 .md-image-note {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0.25em 0;
-  padding: 4px 9px;
+  padding: var(--space-1) var(--space-2);
   font-family: var(--font-ui);
   font-size: 11.6px;
   font-weight: 550;
   color: var(--muted);
   background: var(--surface-muted);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .md-image-note__hint {
@@ -326,9 +328,9 @@
   display: inline-block;
   width: 2px;
   height: 0.95em;
-  margin-left: 4px;
+  margin-left: var(--space-1);
   vertical-align: -0.1em;
-  border-radius: 1px;
+  border-radius: var(--radius-xs);
   background: var(--accent);
   animation: caret-blink 1.1s steps(1) infinite;
 }

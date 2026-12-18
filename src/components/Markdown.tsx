@@ -158,6 +158,11 @@ export const Markdown = memo(function Markdown({
     () => ({
       pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
       code: ({ className, children }) => <code className={className}>{children}</code>,
+      table: ({ children }) => (
+        <div className="table-wrap">
+          <table>{children}</table>
+        </div>
+      ),
       a: ({ href, children, title }) => (
         <a
           href={href}
