@@ -1264,7 +1264,9 @@
   flex-direction: column;
   background: var(--surface-raised);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-2xl);
+  /* Concentric corners: the 8px send control sits 12px from the right edge
+     and 8px from the bottom, so 18px keeps the outer curve evenly nested. */
+  border-radius: 18px;
   box-shadow: var(--shadow-md);
   padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
   transition:
