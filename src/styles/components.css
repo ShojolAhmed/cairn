@@ -287,7 +287,8 @@
   height: 28px;
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-sm);
+  /* Concentric corners: 4px item + 4px track inset = 8px outer radius. */
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--muted);
   font-size: 11.8px;
@@ -831,7 +832,8 @@
   height: 30px;
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-md);
+  /* Concentric corners: 8px footer inset + 8px control radius = 16px popup radius. */
+  border-radius: calc(var(--radius-xl) - var(--space-2));
   background: transparent;
   color: var(--muted);
   font-size: 11.6px;
@@ -970,7 +972,8 @@
   padding: var(--space-4) var(--space-4);
   background: var(--danger-soft);
   border: 1px solid var(--danger-border);
-  border-radius: var(--radius-xl);
+  /* Concentric corners: 8px icon + 16px inset = 24px outer radius. */
+  border-radius: var(--radius-2xl);
 }
 
 .error-card__icon {
@@ -1230,7 +1233,7 @@
   padding: var(--space-1);
   background: var(--surface-raised);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   transform-origin: top left;
   animation: menu-in 0.15s var(--ease) both;
@@ -1381,6 +1384,13 @@
   margin-top: var(--space-4);
 }
 
+/* Dialog controls sit 20px inside a 32px-radius modal, so match their 12px
+   radius to the inputs and icon tile rather than the global 8px control radius. */
+.confirm-dialog__actions .btn,
+.dialog-actions .btn {
+  border-radius: var(--radius-lg);
+}
+
 .dialog-title {
   font-family: var(--font-display);
   font-size: 23px;
@@ -1435,10 +1445,11 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  padding: var(--space-3);
   background: var(--surface-raised);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-xl);
+  /* Concentric corners: 8px icon + 12px inset = 20px outer radius. */
+  border-radius: calc(var(--radius-md) + var(--space-3));
   box-shadow: var(--shadow-md);
   animation: toast-in 0.26s var(--ease) both;
 }
@@ -1514,7 +1525,8 @@
   width: 22px;
   height: 22px;
   border: 0;
-  border-radius: var(--radius-sm);
+  /* Concentric corners: 8px + 12px toast inset = 20px outer radius. */
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--subtle);
 }
