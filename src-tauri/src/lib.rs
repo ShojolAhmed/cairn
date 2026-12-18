@@ -42,6 +42,7 @@ fn open_failure(message: impl Into<String>) -> ErrorPayload {
         retry_after_secs: None,
         provider_id: None,
         status: None,
+        diagnostics: None,
     }
 }
 

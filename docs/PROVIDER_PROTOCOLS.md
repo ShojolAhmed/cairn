@@ -178,7 +178,8 @@ left at its default (nothing sent), and `temperature`/`top_p` cleared. The
 whole round trip is bounded by a 45 s timeout. On success it returns latency,
 the tested model, and a short confirmation message; auth, rate-limit,
 model-not-found, timeout, and network failures come back as structured
-`ErrorPayload`s with actionable hints.
+`ErrorPayload`s with actionable hints and redacted wire diagnostics (see
+below).
 
 ## Error normalisation
 
@@ -216,3 +217,34 @@ Provider error bodies are parsed in format-specific shapes (OpenAI
 `error.message`, Anthropic `error.message` with `error.type`, Gemini
 `error.message` plus block reasons), then redacted so credential-like tokens
 are never shown or logged.
+
+### Wire diagnostics (Technical details)
+
+Every provider, network, timeout, and malformed-response failure may carry an
+optional `diagnostics` object on the `ErrorPayload`:
+
+| Field | Meaning |
+| --- | --- |
+| `method` | HTTP method of the failed request (`POST`, `GET`) |
+| `endpoint` | Resolved URL after base-URL normalisation, with userinfo, fragments, and credential-like query values removed |
+| `statusText` | Human-readable status (`401 Unauthorized`, `200 OK`) |
+| `requestId` | Provider request identifier from `x-request-id`, `request-id`, `x-amzn-requestid`, `cf-ray`, or `x-vercel-id` |
+| `contentType` | Response `Content-Type`, useful when a gateway returns HTML instead of JSON |
+| `responseBody` | Redacted, control-character-cleaned, pretty-printed JSON (or raw text/HTML) excerpt, capped at 2,000 characters |
+| `transportError` | Underlying DNS/TLS/connection cause when no HTTP response arrived |
+
+Diagnostics are attached at the HTTP layer, so they work identically for
+built-in and custom providers, connection tests, model fetches, and chat.
+Stream failures inherit the endpoint/status/request ID of the streaming
+response, and inline `error` frames keep their offending JSON as the response
+excerpt. They are persisted with a failed message's `error` JSON, so the
+detail survives a reload.
+
+The default UI keeps this out of the way: the error card and provider
+notices show the friendly title, message, and hint, with the
+**Technical details** disclosure collapsed until an advanced user opens it.
+That panel renders the
+fields above, a scrollable response-body excerpt, a copy button, and a note
+that secrets are redacted automatically while response bodies can still
+contain account details. Diagnostics are logged only as endpoint/status/
+request ID — never the response body.

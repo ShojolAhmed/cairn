@@ -98,6 +98,22 @@ export type ErrorCode =
   | "provider_blocked"
   | "internal";
 
+/**
+ * Low-level wire details attached to provider/network/timeout failures.
+ * Secrets (API keys, query credentials) are redacted by the Rust layer before
+ * these reach the UI. Kept collapsed behind "Technical details" so the default
+ * error view stays friendly.
+ */
+export interface ErrorDiagnostics {
+  method?: string;
+  endpoint?: string;
+  statusText?: string;
+  requestId?: string;
+  contentType?: string;
+  responseBody?: string;
+  transportError?: string;
+}
+
 export interface ErrorPayload {
   code: ErrorCode;
   message: string;
@@ -105,6 +121,7 @@ export interface ErrorPayload {
   retryAfterSecs?: number;
   providerId?: string;
   status?: number;
+  diagnostics?: ErrorDiagnostics;
 }
 
 export type Role = "user" | "assistant";

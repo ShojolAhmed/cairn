@@ -41,6 +41,7 @@ import {
 import { useCairn } from "../../store/useCairn";
 import type {
   ConnectionTestResult,
+  ErrorDiagnostics,
   ErrorPayload,
   MaxTokensField,
   ProviderConfig,
@@ -51,6 +52,7 @@ import type {
   ReasoningEffort,
   ReasoningMode,
 } from "../../types";
+import { ErrorDiagnosticsPanel } from "../ErrorDiagnostics";
 import { ProviderMark, Spinner } from "../Primitives";
 
 const PLACEHOLDER_URL: Record<ProviderFormat, string> = {
@@ -243,7 +245,13 @@ function Segmented<T extends string>({ label, value, options, onChange }: Segmen
   );
 }
 
-type FormError = { title: string; message: string; hint?: string | null; meta?: string };
+type FormError = {
+  title: string;
+  message: string;
+  hint?: string | null;
+  meta?: string;
+  diagnostics?: ErrorDiagnostics;
+};
 type TestState =
   | { kind: "success"; result: ConnectionTestResult }
   | { kind: "error"; error: ErrorPayload }
@@ -393,6 +401,7 @@ export function ProviderEditor({ provider, onSaved, onDeleted }: ProviderEditorP
       message: payload.message,
       hint: errorHint(payload),
       meta: errorDetails(payload) || undefined,
+      diagnostics: payload.diagnostics,
     });
     setTestState(null);
     setSavedNotice(null);
@@ -770,7 +779,11 @@ export function ProviderEditor({ provider, onSaved, onDeleted }: ProviderEditorP
               hint={formError.hint}
               meta={formError.meta}
               onDismiss={() => setFormError(null)}
-            />
+            >
+              {formError.diagnostics && (
+                <ErrorDiagnosticsPanel diagnostics={formError.diagnostics} />
+              )}
+            </NoticeBanner>
           )}
           {savedNotice && (
             <NoticeBanner
@@ -797,7 +810,11 @@ export function ProviderEditor({ provider, onSaved, onDeleted }: ProviderEditorP
               hint={errorHint(testState.error)}
               meta={errorDetails(testState.error) || undefined}
               onDismiss={() => setTestState(null)}
-            />
+            >
+              {testState.error.diagnostics && (
+                <ErrorDiagnosticsPanel diagnostics={testState.error.diagnostics} />
+              )}
+            </NoticeBanner>
           )}
         </div>
 
@@ -1076,7 +1093,11 @@ export function ProviderEditor({ provider, onSaved, onDeleted }: ProviderEditorP
               hint={errorHint(fetchError)}
               meta={errorDetails(fetchError) || undefined}
               onDismiss={() => setFetchError(null)}
-            />
+            >
+              {fetchError.diagnostics && (
+                <ErrorDiagnosticsPanel diagnostics={fetchError.diagnostics} />
+              )}
+            </NoticeBanner>
           )}
 
           {fetchedModels && (

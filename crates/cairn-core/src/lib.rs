@@ -14,7 +14,9 @@ pub mod secrets;
 pub mod service;
 pub mod store;
 
-pub use error::{AppError, AppResult, ErrorCode, ErrorPayload, ProviderErrorKind};
+pub use error::{
+    AppError, AppResult, ErrorCode, ErrorDiagnostics, ErrorPayload, ProviderErrorKind,
+};
 pub use logging::{init_logging, LogGuard};
 pub use models::*;
 pub use paths::AppPaths;

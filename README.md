@@ -21,7 +21,7 @@ transport-agnostic core crate) and React 19 / TypeScript / Vite.
 | **Providers** | Built-in presets for OpenAI, Anthropic, Gemini, OpenRouter, and Ollama, plus unlimited custom providers |
 | **Custom providers** | Name, API format (`openai_chat`, `anthropic_messages`, `gemini`), base URL, API key, models, custom headers, extra request body, generation parameters, reasoning mode/effort/dialect, streaming toggle, connection test, live model fetch |
 | **Chat** | Multiple conversations, persistent history, token streaming, Markdown + syntax-highlighted code with copy button, edit & resend, regenerate, stop generation, retry, model picker, collapsible reasoning panel, structured error cards |
-| **Reliability** | Normalised error codes, provider-specific error parsing, rate-limit `Retry-After`, invalid-key detection, context-length guidance, mid-stream error and interruption recovery, rotating local logs with secret redaction |
+| **Reliability** | Normalised error codes, provider-specific error parsing, rate-limit `Retry-After`, invalid-key detection, context-length guidance, mid-stream error and interruption recovery, expandable technical details (endpoint, status, request ID, redacted response excerpt), rotating local logs with secret redaction |
 | **Settings** | General (theme, send shortcut, system prompt), Providers, Data & diagnostics, About |
 
 Deliberately **not** in Phase 1: attachments, tool use, RAG/memory, voice,

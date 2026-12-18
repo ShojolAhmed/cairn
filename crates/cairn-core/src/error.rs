@@ -67,6 +67,52 @@ impl ProviderErrorKind {
     }
 }
 
+/// Low-level wire details for advanced troubleshooting.
+///
+/// Everything here is optional and redacted: tokens, keys, and query-string
+/// credentials are stripped before the payload leaves the HTTP layer. The UI
+/// keeps these details collapsed behind a "Technical details" disclosure so
+/// standard users only ever see the friendly message and hint.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorDiagnostics {
+    /// HTTP method of the request that failed, e.g. `POST`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    /// Resolved request URL (after base-URL normalisation and redirects),
+    /// with credential-like query values removed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    /// Human-readable HTTP status, e.g. `401 Unauthorized` or `200 OK`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_text: Option<String>,
+    /// Provider request identifier from headers such as `x-request-id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Response `Content-Type` header, when one was sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+    /// Redacted, trimmed and size-limited excerpt of what the provider sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response_body: Option<String>,
+    /// Underlying transport failure (DNS, TLS, connection reset, …) when no
+    /// HTTP response was received.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_error: Option<String>,
+}
+
+impl ErrorDiagnostics {
+    pub fn is_empty(&self) -> bool {
+        self.method.is_none()
+            && self.endpoint.is_none()
+            && self.status_text.is_none()
+            && self.request_id.is_none()
+            && self.content_type.is_none()
+            && self.response_body.is_none()
+            && self.transport_error.is_none()
+    }
+}
+
 /// Serializable error sent across the Tauri IPC boundary (and later HTTP).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -80,6 +126,8 @@ pub struct ErrorPayload {
     pub provider_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<Box<ErrorDiagnostics>>,
 }
 
 #[derive(Debug, Error)]
@@ -99,11 +147,17 @@ pub enum AppError {
     #[error("Credential store unavailable: {0}")]
     Secrets(String),
 
-    #[error("Network request failed: {0}")]
-    Network(String),
+    #[error("Network request failed: {message}")]
+    Network {
+        message: String,
+        diagnostics: Option<Box<ErrorDiagnostics>>,
+    },
 
-    #[error("{0}")]
-    Timeout(String),
+    #[error("{message}")]
+    Timeout {
+        message: String,
+        diagnostics: Option<Box<ErrorDiagnostics>>,
+    },
 
     #[error("Generation cancelled")]
     Cancelled,
@@ -115,6 +169,7 @@ pub enum AppError {
         status: Option<u16>,
         message: String,
         retry_after_secs: Option<u64>,
+        diagnostics: Option<Box<ErrorDiagnostics>>,
     },
 
     #[error("Something went wrong: {0}")]
@@ -134,6 +189,7 @@ impl AppError {
             status,
             message: message.into(),
             retry_after_secs: None,
+            diagnostics: None,
         }
     }
 
@@ -150,85 +206,101 @@ impl AppError {
             status,
             message: message.into(),
             retry_after_secs,
+            diagnostics: None,
         }
     }
 
     pub fn timeout(message: impl Into<String>) -> Self {
-        Self::Timeout(message.into())
+        Self::Timeout {
+            message: message.into(),
+            diagnostics: None,
+        }
+    }
+
+    pub fn network(message: impl Into<String>) -> Self {
+        Self::Network {
+            message: message.into(),
+            diagnostics: None,
+        }
+    }
+
+    /// Attach (or replace) the technical diagnostics carried to the UI.
+    pub fn with_diagnostics(mut self, diagnostics: Option<ErrorDiagnostics>) -> Self {
+        let diagnostics = diagnostics.filter(|value| !value.is_empty());
+        match &mut self {
+            Self::Provider {
+                diagnostics: slot, ..
+            }
+            | Self::Network {
+                diagnostics: slot, ..
+            }
+            | Self::Timeout {
+                diagnostics: slot, ..
+            } => *slot = diagnostics.map(Box::new),
+            _ => {}
+        }
+        self
+    }
+
+    pub fn diagnostics(&self) -> Option<&ErrorDiagnostics> {
+        match self {
+            Self::Provider { diagnostics, .. }
+            | Self::Network { diagnostics, .. }
+            | Self::Timeout { diagnostics, .. } => diagnostics.as_deref(),
+            _ => None,
+        }
     }
 
     pub fn to_payload(&self) -> ErrorPayload {
+        let simple = |code: ErrorCode, message: String, retryable: bool| ErrorPayload {
+            code,
+            message,
+            retryable,
+            retry_after_secs: None,
+            provider_id: None,
+            status: None,
+            diagnostics: None,
+        };
         match self {
-            Self::Validation(message) => ErrorPayload {
-                code: ErrorCode::Validation,
-                message: message.clone(),
-                retryable: false,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
+            Self::Validation(message) => simple(ErrorCode::Validation, message.clone(), false),
+            Self::NotFound(message) => simple(ErrorCode::NotFound, message.clone(), false),
+            Self::Conflict(message) => simple(ErrorCode::Conflict, message.clone(), false),
+            Self::Storage(message) => simple(
+                ErrorCode::Storage,
+                format!("Could not access local storage: {message}"),
+                false,
+            ),
+            Self::Secrets(message) => simple(
+                ErrorCode::Secrets,
+                format!("Credential store unavailable: {message}"),
+                false,
+            ),
+            Self::Network {
+                message,
+                diagnostics,
+            } => ErrorPayload {
+                diagnostics: diagnostics.clone(),
+                ..simple(
+                    ErrorCode::Network,
+                    format!("Network request failed. {message}"),
+                    true,
+                )
             },
-            Self::NotFound(message) => ErrorPayload {
-                code: ErrorCode::NotFound,
-                message: message.clone(),
-                retryable: false,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
+            Self::Timeout {
+                message,
+                diagnostics,
+            } => ErrorPayload {
+                diagnostics: diagnostics.clone(),
+                ..simple(ErrorCode::Timeout, message.clone(), true)
             },
-            Self::Conflict(message) => ErrorPayload {
-                code: ErrorCode::Conflict,
-                message: message.clone(),
-                retryable: false,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
-            },
-            Self::Storage(message) => ErrorPayload {
-                code: ErrorCode::Storage,
-                message: format!("Could not access local storage: {message}"),
-                retryable: false,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
-            },
-            Self::Secrets(message) => ErrorPayload {
-                code: ErrorCode::Secrets,
-                message: format!("Credential store unavailable: {message}"),
-                retryable: false,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
-            },
-            Self::Network(message) => ErrorPayload {
-                code: ErrorCode::Network,
-                message: format!("Network request failed. {message}"),
-                retryable: true,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
-            },
-            Self::Timeout(message) => ErrorPayload {
-                code: ErrorCode::Timeout,
-                message: message.clone(),
-                retryable: true,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
-            },
-            Self::Cancelled => ErrorPayload {
-                code: ErrorCode::Cancelled,
-                message: "Generation cancelled".into(),
-                retryable: false,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
-            },
+            Self::Cancelled => simple(ErrorCode::Cancelled, "Generation cancelled".into(), false),
             Self::Provider {
                 provider_id,
                 kind,
                 status,
                 message,
                 retry_after_secs,
+                diagnostics,
             } => ErrorPayload {
                 code: kind.code(),
                 message: message.clone(),
@@ -236,15 +308,13 @@ impl AppError {
                 retry_after_secs: *retry_after_secs,
                 provider_id: provider_id.clone(),
                 status: *status,
+                diagnostics: diagnostics.clone(),
             },
-            Self::Internal(_message) => ErrorPayload {
-                code: ErrorCode::Internal,
-                message: "Something went wrong inside Cairn. Check the log for details.".into(),
-                retryable: false,
-                retry_after_secs: None,
-                provider_id: None,
-                status: None,
-            },
+            Self::Internal(_message) => simple(
+                ErrorCode::Internal,
+                "Something went wrong inside Cairn. Check the log for details.".into(),
+                false,
+            ),
         }
     }
 }
@@ -272,6 +342,7 @@ impl From<ErrorPayload> for AppError {
                 status: payload.status,
                 message: payload.message,
                 retry_after_secs: payload.retry_after_secs,
+                diagnostics: payload.diagnostics,
             }
         } else {
             match payload.code {
@@ -280,8 +351,14 @@ impl From<ErrorPayload> for AppError {
                 ErrorCode::Conflict => Self::Conflict(payload.message),
                 ErrorCode::Storage => Self::Storage(payload.message),
                 ErrorCode::Secrets => Self::Secrets(payload.message),
-                ErrorCode::Network => Self::Network(payload.message),
-                ErrorCode::Timeout => Self::Timeout(payload.message),
+                ErrorCode::Network => Self::Network {
+                    message: payload.message,
+                    diagnostics: payload.diagnostics,
+                },
+                ErrorCode::Timeout => Self::Timeout {
+                    message: payload.message,
+                    diagnostics: payload.diagnostics,
+                },
                 ErrorCode::Cancelled => Self::Cancelled,
                 _ => Self::Internal(payload.message),
             }

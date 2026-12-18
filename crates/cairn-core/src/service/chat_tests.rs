@@ -113,12 +113,35 @@ async fn handle_connection(mut socket: TcpStream) -> std::io::Result<()> {
             .unwrap_or("")
             .to_string();
 
+        // Model-keyed failure shapes used by the diagnostics tests.
+        let model = body.get("model").and_then(Value::as_str).unwrap_or("");
+        if model == "html-page-model" {
+            return write_text(
+                &mut socket,
+                "200 OK",
+                "text/html; charset=utf-8",
+                "",
+                "<!DOCTYPE html><html><head><title>Gateway sign-in</title></head><body>Please sign in.</body></html>",
+            )
+            .await;
+        }
+        if model == "auth-model" {
+            return write_text(
+                &mut socket,
+                "401 Unauthorized",
+                "application/json",
+                "x-request-id: req-diagnostic-401\r\n",
+                r#"{"error":{"message":"Invalid token sk-live-1234567890abcdef","type":"invalid_request_error"}}"#,
+            )
+            .await;
+        }
+
         if prompt.contains("http-429") {
             let error = json!({ "error": { "message": "Rate limit reached for mock-model", "type": "rate_limit_error" } });
             return write_json(
                 &mut socket,
                 "429 Too Many Requests",
-                "Retry-After: 3\r\n",
+                "Retry-After: 3\r\nx-request-id: req-rate-429\r\n",
                 &error.to_string(),
             )
             .await;
@@ -137,7 +160,7 @@ async fn handle_connection(mut socket: TcpStream) -> std::io::Result<()> {
             return write_json(&mut socket, "200 OK", "", &response.to_string()).await;
         }
 
-        let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nx-request-id: req-stream-1\r\nConnection: close\r\n\r\n";
         socket.write_all(head.as_bytes()).await?;
         socket.flush().await?;
 
@@ -221,8 +244,18 @@ async fn write_json(
     extra_headers: &str,
     body: &str,
 ) -> std::io::Result<()> {
+    write_text(socket, status, "application/json", extra_headers, body).await
+}
+
+async fn write_text(
+    socket: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    extra_headers: &str,
+    body: &str,
+) -> std::io::Result<()> {
     let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n{extra_headers}\r\n{body}",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n{extra_headers}\r\n{body}",
         body.len()
     );
     socket.write_all(response.as_bytes()).await?;
@@ -237,7 +270,12 @@ fn gateway_draft(base_url: &str, streaming: bool) -> ProviderDraft {
         base_url: base_url.into(),
         api_key: None,
         clear_api_key: false,
-        models: vec!["mock-model".into(), "mock-model-2".into()],
+        models: vec![
+            "mock-model".into(),
+            "mock-model-2".into(),
+            "auth-model".into(),
+            "html-page-model".into(),
+        ],
         params: GenerationParams {
             max_tokens: Some(2048),
             temperature: None,
@@ -289,6 +327,15 @@ async fn begin(
     conversation_id: Option<String>,
     content: &str,
 ) -> ChatStreamHandle {
+    begin_with_model(service, conversation_id, "mock-model", content).await
+}
+
+async fn begin_with_model(
+    service: &AppService,
+    conversation_id: Option<String>,
+    model: &str,
+    content: &str,
+) -> ChatStreamHandle {
     let provider = service
         .list_providers()
         .await
@@ -300,7 +347,7 @@ async fn begin(
         conversation_id,
         content: content.into(),
         provider_id: provider.id,
-        model: "mock-model".into(),
+        model: model.into(),
     };
     service.start_chat(input).await.unwrap()
 }
@@ -528,8 +575,26 @@ async fn parses_http_rate_limits_and_midstream_errors() {
     assert_eq!(error.status, Some(429));
     assert_eq!(error.retry_after_secs, Some(3));
     assert_eq!(message.status, MessageStatus::Error);
+    let diag = error.diagnostics.as_ref().expect("wire diagnostics");
+    assert_eq!(diag.method.as_deref(), Some("POST"));
+    assert!(
+        diag.endpoint
+            .as_deref()
+            .unwrap()
+            .ends_with("/v1/chat/completions"),
+        "unexpected endpoint: {:?}",
+        diag.endpoint
+    );
+    assert_eq!(diag.status_text.as_deref(), Some("429 Too Many Requests"));
+    assert_eq!(diag.request_id.as_deref(), Some("req-rate-429"));
+    assert_eq!(diag.content_type.as_deref(), Some("application/json"));
+    assert!(diag
+        .response_body
+        .as_deref()
+        .unwrap()
+        .contains("rate_limit_error"));
 
-    // Error persisted with the message.
+    // Error persisted with the message, including its diagnostics.
     let detail = service
         .get_conversation(limited_conversation)
         .await
@@ -539,8 +604,20 @@ async fn parses_http_rate_limits_and_midstream_errors() {
         detail.messages[1].error.as_ref().map(|error| error.code),
         Some(crate::error::ErrorCode::ProviderRateLimit)
     );
+    let stored = detail.messages[1]
+        .error
+        .as_ref()
+        .and_then(|error| error.diagnostics.as_ref())
+        .expect("persisted diagnostics");
+    assert_eq!(stored.request_id.as_deref(), Some("req-rate-429"));
+    assert!(stored
+        .response_body
+        .as_deref()
+        .unwrap()
+        .contains("Rate limit reached"));
 
-    // Mid-stream error after partial output keeps the partial reply.
+    // Mid-stream error after partial output keeps the partial reply and
+    // inherits the endpoint/request id of the streaming response.
     let mut broken = begin(&service, None, "fail-mid please").await;
     let (_, terminal) = collect_until_terminal(&mut broken).await;
     let ChatEventPayload::Error { error, message, .. } = terminal.payload else {
@@ -550,6 +627,73 @@ async fn parses_http_rate_limits_and_midstream_errors() {
     assert_eq!(message.content, "Partial");
     assert_eq!(error.code, crate::error::ErrorCode::ProviderRateLimit);
     assert!(error.retryable);
+    let diag = error.diagnostics.as_ref().expect("stream diagnostics");
+    assert!(diag
+        .endpoint
+        .as_deref()
+        .unwrap()
+        .ends_with("/v1/chat/completions"));
+    assert_eq!(diag.status_text.as_deref(), Some("200 OK"));
+    assert_eq!(diag.request_id.as_deref(), Some("req-stream-1"));
+    assert_eq!(diag.content_type.as_deref(), Some("text/event-stream"));
+    assert!(diag
+        .response_body
+        .as_deref()
+        .unwrap()
+        .contains("Rate limit reached"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn diagnostics_explain_auth_failures_and_html_pages_without_leaking_keys() {
+    let (service, _mock) = setup(false).await;
+
+    // Wrong credentials: the provider echoes the rejected key in its response.
+    let mut rejected = begin_with_model(&service, None, "auth-model", "Hello").await;
+    let (_, terminal) = collect_until_terminal(&mut rejected).await;
+    let ChatEventPayload::Error { error, message, .. } = terminal.payload else {
+        panic!("expected an error event");
+    };
+    assert_eq!(error.code, crate::error::ErrorCode::ProviderAuth);
+    assert_eq!(message.status, MessageStatus::Error);
+    assert!(!message.content.contains("invalid_request_error"));
+    // The friendly message stays abstract; the raw error lives in diagnostics.
+    assert!(!error.message.contains("invalid_request_error"));
+    let diag = error.diagnostics.as_ref().expect("auth diagnostics");
+    assert_eq!(diag.status_text.as_deref(), Some("401 Unauthorized"));
+    assert_eq!(diag.request_id.as_deref(), Some("req-diagnostic-401"));
+    assert_eq!(diag.content_type.as_deref(), Some("application/json"));
+    let body = diag.response_body.as_deref().expect("response excerpt");
+    assert!(body.contains("invalid_request_error"));
+    assert!(body.contains("[redacted]"));
+    assert!(!body.contains("sk-live-1234567890abcdef"));
+    let serialized = serde_json::to_string(&error).unwrap();
+    assert!(!serialized.contains("sk-live-1234567890abcdef"));
+
+    // Right URL for the API but an HTML sign-in page instead of JSON.
+    let mut html = begin_with_model(&service, None, "html-page-model", "Hello").await;
+    let (_, terminal) = collect_until_terminal(&mut html).await;
+    let ChatEventPayload::Error { error, .. } = terminal.payload else {
+        panic!("expected an error event");
+    };
+    assert_eq!(error.code, crate::error::ErrorCode::ProviderResponse);
+    let diag = error.diagnostics.as_ref().expect("html diagnostics");
+    assert_eq!(diag.status_text.as_deref(), Some("200 OK"));
+    assert_eq!(
+        diag.content_type.as_deref(),
+        Some("text/html; charset=utf-8")
+    );
+    assert!(diag
+        .endpoint
+        .as_deref()
+        .unwrap()
+        .ends_with("/v1/chat/completions"));
+    assert!(diag
+        .response_body
+        .as_deref()
+        .unwrap()
+        .contains("<title>Gateway sign-in</title>"));
+    // The default message still speaks in plain language.
+    assert!(!error.message.contains("<html>"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -99,15 +99,20 @@ export function SettingsModal() {
         </aside>
 
         <div className="settings__main">
-          <button
-            type="button"
-            className="icon-btn icon-btn--md icon-btn--ghost settings__close"
-            aria-label="Close settings"
-            title="Close settings (Esc)"
-            onClick={attemptClose}
-          >
-            <X size={18} />
-          </button>
+          {/* The close control lives in its own slim chrome bar above every
+              panel, so it can never overlap panel headers, status pills, or
+              scrolled content and sits in the same spot on every tab. */}
+          <div className="settings__topbar">
+            <button
+              type="button"
+              className="icon-btn icon-btn--md icon-btn--ghost settings__close"
+              aria-label="Close settings"
+              title="Close settings (Esc)"
+              onClick={attemptClose}
+            >
+              <X size={18} />
+            </button>
+          </div>
           {tab === "general" && <GeneralPanel />}
           {tab === "providers" && <ProvidersPanel />}
           {tab === "data" && <DataPanel />}

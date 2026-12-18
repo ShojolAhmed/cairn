@@ -125,9 +125,10 @@ the UI and database, not replayed to the model.
 
 **Decision.** One `AppError` enum in core; `ErrorPayload` with a stable
 `code`, human `message`, `retryable`, optional `retryAfterSecs`, `providerId`,
-and HTTP `status`. Provider adapters classify failures into
-`ProviderErrorKind`; HTTP bodies are parsed per format, redacted, and mapped to
-actionable copy. The frontend adds titles, hints, and action buttons by code.
+HTTP `status`, and optional redacted `diagnostics`. Provider adapters classify
+failures into `ProviderErrorKind`; HTTP bodies are parsed per format, redacted,
+and mapped to actionable copy. The frontend adds titles, hints, and action
+buttons by code.
 
 **Consequences.** Errors always cross IPC as data, so the UI can offer retry,
 open settings, or edit the message instead of showing raw text. **Try again**
@@ -135,6 +136,16 @@ is shown only when `retryable` is true (rate limit, unavailable, stream, plus
 network/timeout), so a context-length failure points to Provider settings
 rather than inviting a retry that would fail identically. New error kinds
 require touching the enum and the copy map.
+
+Advanced troubleshooting uses progressive disclosure rather than a second
+error model. The friendly card remains the default; a collapsed **Technical
+details** section exposes the resolved endpoint, status, request ID, content
+type, transport cause, and a redacted response excerpt, with a copy button.
+This was chosen over logging raw responses (privacy) or showing a debug pane
+unconditionally (noise). Endpoint credentials and secret-like tokens are
+redacted before the payload leaves the HTTP layer; excerpts are capped at
+2,000 characters; diagnostics are persisted with failed messages so reloading
+a conversation does not lose the explanation.
 
 Transient toasts sit top-centre rather than top-right: in the settings modal
 the top-right corner holds the close button, and a "Provider removed" toast
@@ -187,3 +198,20 @@ machines.
 **Consequences.** `npm run tauri dev` works without administrator changes or
 `netsh` port reservations. The CSP `connect-src` allows only the dev origin in
 development; production uses the stricter CSP.
+
+## D15. Settings close control lives in a chrome bar
+
+**Context.** The settings close button was absolutely positioned over the
+panel. It reserved space only in the standard panel header, so on the
+Providers tab it overlapped the editor header/format pill, and on other tabs
+it floated oddly above unrelated content.
+
+**Decision.** Give `.settings__main` a column layout with a slim, fixed
+`.settings__topbar` above the active panel; the close control sits at its
+right edge and panels flex below it. The providers panel uses flex sizing
+instead of `height: 100%`, and panel headers no longer reserve a right-hand
+gutter for the overlay.
+
+**Consequences.** One consistent close position on every tab, no overlap with
+provider status pills or scrolled content, and no per-panel padding hacks.
+The top bar costs a small amount of vertical space, reduced on short windows.

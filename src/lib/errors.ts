@@ -1,4 +1,4 @@
-import type { ErrorCode, ErrorPayload } from "../types";
+import type { ErrorCode, ErrorDiagnostics, ErrorPayload } from "../types";
 
 const KNOWN_CODES: ErrorCode[] = [
   "validation",
@@ -126,4 +126,47 @@ export function errorDetails(error: ErrorPayload): string {
   if (error.status) parts.push(`HTTP ${error.status}`);
   if (error.code !== "internal") parts.push(error.code);
   return parts.join(" · ");
+}
+
+export interface DiagnosticRow {
+  label: string;
+  value: string;
+}
+
+/** True when there is anything worth showing behind "Technical details". */
+export function hasDiagnostics(error: ErrorPayload | null | undefined): boolean {
+  const diagnostics = error?.diagnostics;
+  if (!diagnostics) return false;
+  return Boolean(
+    diagnostics.endpoint ||
+      diagnostics.statusText ||
+      diagnostics.requestId ||
+      diagnostics.contentType ||
+      diagnostics.responseBody ||
+      diagnostics.transportError,
+  );
+}
+
+/** Ordered key/value rows for the technical details panel. */
+export function diagnosticsRows(diagnostics: ErrorDiagnostics): DiagnosticRow[] {
+  const rows: DiagnosticRow[] = [];
+  const request = [diagnostics.method, diagnostics.endpoint].filter(Boolean).join(" ");
+  if (request) rows.push({ label: "Request", value: request });
+  if (diagnostics.statusText) rows.push({ label: "Status", value: diagnostics.statusText });
+  if (diagnostics.requestId) rows.push({ label: "Request ID", value: diagnostics.requestId });
+  if (diagnostics.contentType) rows.push({ label: "Content-Type", value: diagnostics.contentType });
+  if (diagnostics.transportError) {
+    rows.push({ label: "Transport", value: diagnostics.transportError });
+  }
+  return rows;
+}
+
+/** Plain-text rendering used by the "Copy" button in the diagnostics panel. */
+export function formatDiagnosticsText(diagnostics: ErrorDiagnostics): string {
+  const lines = diagnosticsRows(diagnostics).map((row) => `${row.label}: ${row.value}`);
+  if (diagnostics.responseBody) {
+    if (lines.length > 0) lines.push("");
+    lines.push("Response body:", diagnostics.responseBody);
+  }
+  return lines.join("\n");
 }

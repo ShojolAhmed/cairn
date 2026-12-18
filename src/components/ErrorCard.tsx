@@ -1,6 +1,7 @@
 import { CircleAlert, RotateCcw, Settings2, Timer } from "lucide-react";
 import { errorDetails, errorHint, errorTitle, suggestsProviderSettings } from "../lib/errors";
 import type { ErrorPayload } from "../types";
+import { ErrorDiagnosticsPanel } from "./ErrorDiagnostics";
 
 interface ErrorCardProps {
   error: ErrorPayload;
@@ -46,6 +47,7 @@ export function ErrorCard({
             {error.retryAfterSecs === 1 ? "" : "s"}.
           </p>
         ) : null}
+        {error.diagnostics && <ErrorDiagnosticsPanel diagnostics={error.diagnostics} />}
         {(showRetry || showSettings) && (
           <div className="error-card__actions">
             {showRetry && (

@@ -173,7 +173,8 @@ impl Provider for GeminiProvider {
             )
             .await?;
             let value =
-                http::read_json_response(response, &provider_id, NON_STREAM_TIMEOUT).await?;
+                http::read_json_response(response, &provider_id, "POST", NON_STREAM_TIMEOUT)
+                    .await?;
             parse_non_stream(&provider_id, &value)
         }
     }
@@ -193,12 +194,12 @@ impl Provider for GeminiProvider {
         builder = apply_custom_headers(builder, &config.headers)?;
         let response =
             http::send_checked(builder, &config.id, ProviderFormat::Gemini, MODELS_TIMEOUT).await?;
-        let value = http::read_json_response(response, &config.id, MODELS_TIMEOUT).await?;
+        let value = http::read_json_response(response, &config.id, "GET", MODELS_TIMEOUT).await?;
         if value.get("error").is_some_and(|error| !error.is_null()) {
             return Err(http::error_from_value(
                 &config.id,
                 ProviderFormat::Gemini,
-                None,
+                Some(200),
                 None,
                 &value,
             ));
@@ -316,7 +317,7 @@ fn parse_non_stream(provider_id: &str, value: &Value) -> AppResult<ProviderStrea
         return Err(http::error_from_value(
             provider_id,
             ProviderFormat::Gemini,
-            None,
+            Some(200),
             None,
             value,
         ));
@@ -381,6 +382,7 @@ async fn read_stream(
     provider_id: String,
     tx: mpsc::Sender<AppResult<StreamChunk>>,
 ) {
+    let context = http::response_diagnostics(&response, Some("POST"), None);
     let mut bytes = response.bytes_stream();
     let mut parser = SseParser::new();
 
@@ -392,13 +394,18 @@ async fn read_stream(
                     .send(Err(AppError::timeout(format!(
                         "{} stopped sending data. The partial reply was kept — retry to continue.",
                         http::provider_label(&provider_id)
-                    ))))
+                    ))
+                    .with_diagnostics(Some(context.clone()))))
                     .await;
                 return;
             }
             Ok(None) => (parser.finish(), true),
             Ok(Some(Err(_))) => {
-                let _ = tx.send(Err(http::stream_interrupted())).await;
+                let _ = tx
+                    .send(Err(
+                        http::stream_interrupted().with_diagnostics(Some(context.clone()))
+                    ))
+                    .await;
                 return;
             }
             Ok(Some(Ok(chunk))) => (parser.feed(&chunk), false),
@@ -413,7 +420,9 @@ async fn read_stream(
                 }
                 Ok(StreamStep::Done) => return,
                 Err(error) => {
-                    let _ = tx.send(Err(error)).await;
+                    let _ = tx
+                        .send(Err(http::attach_response_context(error, &context)))
+                        .await;
                     return;
                 }
             }

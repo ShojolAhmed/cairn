@@ -153,9 +153,19 @@ impl AppService {
                 QUICK_TEST_TIMEOUT.as_secs()
             ))),
             Ok(Err(error)) => {
+                let payload = error.to_payload();
                 tracing::warn!(
                     provider = %config.id,
-                    code = ?error.to_payload().code,
+                    code = ?payload.code,
+                    status = payload.status,
+                    endpoint = payload
+                        .diagnostics
+                        .as_ref()
+                        .and_then(|diag| diag.endpoint.as_deref()),
+                    request_id = payload
+                        .diagnostics
+                        .as_ref()
+                        .and_then(|diag| diag.request_id.as_deref()),
                     "provider connection test failed"
                 );
                 Err(error)

@@ -686,6 +686,15 @@ async fn run_generation(
             tracing::warn!(
                 provider = %provider_id,
                 code = ?payload.code,
+                status = payload.status,
+                endpoint = payload
+                    .diagnostics
+                    .as_ref()
+                    .and_then(|diag| diag.endpoint.as_deref()),
+                request_id = payload
+                    .diagnostics
+                    .as_ref()
+                    .and_then(|diag| diag.request_id.as_deref()),
                 "generation ended with an error"
             );
             (MessageStatus::Error, Some(payload))
