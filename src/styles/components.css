@@ -1685,6 +1685,8 @@ html[data-rendering="software"] .sidebar-backdrop {
   display: flex;
   flex-direction: column;
   width: min(516px, calc(100vw - 32px));
+  /* Match Settings: 8px close-button radius plus its 8px inset. */
+  border-radius: var(--radius-xl);
   max-height: calc(100dvh - var(--titlebar-h) - var(--space-8));
   overflow: hidden;
 }
