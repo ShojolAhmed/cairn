@@ -64,24 +64,28 @@ export function ChatView() {
   return (
     <section className="chat-view" aria-label="Conversation">
       <div
-        ref={scrollRef}
-        className={cx("chat-scroll", !hasConversation && "chat-scroll--empty")}
-        onScroll={onScroll}
+        className={cx("chat-scroll-frame", !hasConversation && "chat-scroll-frame--empty")}
       >
-        {!hasConversation ? (
-          <EmptyState />
-        ) : detail ? (
-          <MessageList />
-        ) : (
-          <div className="chat-loading" role="status">
-            <Spinner size={20} />
-            <span>
-              {loadingConversationId === activeConversationId
-                ? "Opening conversation…"
-                : "Loading conversation…"}
-            </span>
-          </div>
-        )}
+        <div
+          ref={scrollRef}
+          className={cx("chat-scroll", !hasConversation && "chat-scroll--empty")}
+          onScroll={onScroll}
+        >
+          {!hasConversation ? (
+            <EmptyState />
+          ) : detail ? (
+            <MessageList />
+          ) : (
+            <div className="chat-loading" role="status">
+              <Spinner size={20} />
+              <span>
+                {loadingConversationId === activeConversationId
+                  ? "Opening conversation…"
+                  : "Loading conversation…"}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="composer-area">

@@ -230,6 +230,9 @@ the browser process never loads DXGI, and log a warning. Users without RTSS
 keep hardware acceleration.
 
 **Consequences.** Cairn starts reliably on machines running RTSS, at the cost
-of software-rendered WebView2 on those machines only. Removing the need for
-the workaround still requires an RTSS update or excluding `msedgewebview2.exe`
-in RTSS.
+of software-rendered WebView2 on those machines only. To keep that path
+smooth, the UI detects software rendering (via WebGL's performance caveat),
+skips the full-viewport backdrop blur, and swaps the scroll mask for thin
+gradient edge overlays that leave the scrollbar gutter clear. Removing the
+need for the workaround still requires an RTSS update or excluding
+`msedgewebview2.exe` in RTSS.

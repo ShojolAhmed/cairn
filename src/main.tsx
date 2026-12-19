@@ -13,6 +13,7 @@ import "./styles/settings.css";
 import "./styles/providers.css";
 import App from "./App";
 import { api } from "./lib/api";
+import { applyRenderingMode } from "./lib/rendering";
 import { CairnMark } from "./components/Brand";
 
 class AppErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -60,6 +61,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { error: Error
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");
+
+applyRenderingMode();
 
 createRoot(container).render(
   <AppErrorBoundary>

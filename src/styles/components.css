@@ -1310,6 +1310,13 @@
   animation: backdrop-in 0.18s ease both;
 }
 
+/* Backdrop blur repaints the whole viewport on software-composited WebView2;
+   skip it when no GPU acceleration is available. */
+html[data-rendering="software"] .modal-backdrop,
+html[data-rendering="software"] .sidebar-backdrop {
+  backdrop-filter: none;
+}
+
 .modal-backdrop--top {
   z-index: 80;
   padding: var(--space-4);
