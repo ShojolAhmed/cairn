@@ -344,6 +344,7 @@ async fn begin_with_model(
         .find(|provider| !provider.builtin)
         .unwrap();
     let input = StartChatInput {
+        attachments: vec![],
         conversation_id,
         content: content.into(),
         provider_id: provider.id,
@@ -723,6 +724,7 @@ async fn validates_selection_and_supports_models_and_connection_test() {
     // Unknown model is rejected before a conversation is created.
     let err = service
         .start_chat(StartChatInput {
+            attachments: vec![],
             conversation_id: None,
             content: "Hi".into(),
             provider_id: provider.id.clone(),
@@ -737,6 +739,7 @@ async fn validates_selection_and_supports_models_and_connection_test() {
     // Built-in without a key is not usable, with actionable guidance.
     let err = service
         .start_chat(StartChatInput {
+            attachments: vec![],
             conversation_id: None,
             content: "Hello".into(),
             provider_id: "openai".into(),
@@ -763,30 +766,37 @@ async fn validates_selection_and_supports_models_and_connection_test() {
 fn history_normalisation_merges_roles_and_drops_empty_placeholders() {
     let history = normalize_history(vec![
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "orphan".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::User,
             content: "First".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "   ".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::User,
             content: "Second".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "Answer one".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "Answer two".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::User,
             content: "Third".into(),
         },
@@ -795,14 +805,17 @@ fn history_normalisation_merges_roles_and_drops_empty_placeholders() {
         history,
         vec![
             ProviderMessage {
+                attachments: vec![],
                 role: ProviderRole::User,
                 content: "First\n\nSecond".into()
             },
             ProviderMessage {
+                attachments: vec![],
                 role: ProviderRole::Assistant,
                 content: "Answer one\n\nAnswer two".into()
             },
             ProviderMessage {
+                attachments: vec![],
                 role: ProviderRole::User,
                 content: "Third".into()
             },

@@ -129,6 +129,7 @@ impl AppService {
             model: model.clone(),
             system: String::new(),
             messages: vec![ProviderMessage {
+                attachments: vec![],
                 role: ProviderRole::User,
                 content: "Reply with the single word: OK.".into(),
             }],

@@ -62,6 +62,8 @@ impl MessageStatus {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Message {
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
     pub id: String,
     pub conversation_id: String,
     pub role: Role,
@@ -101,6 +103,8 @@ pub struct ConversationDetail {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartChatInput {
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
     #[serde(default)]
     pub conversation_id: Option<String>,
     pub content: String,
@@ -183,4 +187,11 @@ pub struct ChatStreamHandle {
     pub start: ChatStartResult,
     pub events: tokio::sync::mpsc::Receiver<ChatStreamEvent>,
     pub cancel: tokio_util::sync::CancellationToken,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub name: String,
+    pub mime: String,
+    pub data: String,
 }

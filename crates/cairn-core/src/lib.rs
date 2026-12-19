@@ -22,3 +22,5 @@ pub use models::*;
 pub use paths::AppPaths;
 pub use secrets::{KeyringSecretStore, SecretStore};
 pub use service::AppService;
+
+mod media;

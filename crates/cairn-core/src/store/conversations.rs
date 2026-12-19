@@ -19,7 +19,7 @@ const SUMMARY_SELECT: &str = r#"
 
 const MESSAGE_SELECT: &str = r#"
     SELECT id, conversation_id, role, content, reasoning, status,
-           provider_id, model_id, error_json, created_at, updated_at
+           provider_id, model_id, error_json, created_at, updated_at, attachments
     FROM messages
 "#;
 
@@ -401,8 +401,8 @@ pub(crate) fn insert_message_row(conn: &Connection, message: &Message) -> AppRes
     conn.execute(
         "INSERT INTO messages (
              id, conversation_id, role, content, reasoning, status,
-             provider_id, model_id, error_json, created_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+             provider_id, model_id, error_json, created_at, updated_at, attachments
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             message.id,
             message.conversation_id,
@@ -415,6 +415,8 @@ pub(crate) fn insert_message_row(conn: &Connection, message: &Message) -> AppRes
             error_json,
             message.created_at,
             message.updated_at,
+            serde_json::to_string(&message.attachments)
+                .map_err(|e| AppError::Storage(e.to_string()))?,
         ],
     )?;
     Ok(())
@@ -481,6 +483,9 @@ fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         .as_deref()
         .and_then(|raw| serde_json::from_str::<ErrorPayload>(raw).ok());
     Ok(Message {
+        attachments: serde_json::from_str(&row.get::<_, String>(11)?).map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(11, rusqlite::types::Type::Text, Box::new(e))
+        })?,
         id: row.get(0)?,
         conversation_id: row.get(1)?,
         role,
@@ -515,6 +520,7 @@ mod tests {
     fn message(conversation_id: &str, role: Role, content: &str, status: MessageStatus) -> Message {
         let now = now_iso();
         Message {
+            attachments: vec![],
             id: new_id(),
             conversation_id: conversation_id.to_string(),
             role,

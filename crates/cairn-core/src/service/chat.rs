@@ -44,6 +44,55 @@ enum Finish {
     Failed(AppError),
 }
 
+fn validate_media(request: &ProviderRequest, history: &[ProviderMessage]) -> AppResult<()> {
+    let images: Vec<_> = history
+        .iter()
+        .flat_map(|m| &m.attachments)
+        .filter(|a| a.mime.starts_with("image/"))
+        .collect();
+    if images.is_empty() {
+        return Ok(());
+    }
+    let model = request.model.to_ascii_lowercase();
+    let name = model.rsplit('/').next().unwrap_or_default();
+    if ![
+        "gpt-4o",
+        "gpt-4.1",
+        "gpt-5",
+        "o4-mini",
+        "o3",
+        "claude-3",
+        "claude-sonnet",
+        "claude-haiku",
+        "claude-opus",
+        "gemini-1.5",
+        "gemini-2",
+        "gemini-3",
+        "llava",
+        "qwen2.5-vl",
+        "qwen3-vl",
+        "gemma3",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
+        || name.contains("text-only")
+        || name.contains("o3-mini")
+    {
+        return Err(AppError::Validation(
+            "This history contains images. Choose a supported vision model.".into(),
+        ));
+    }
+    let limit = match request.config.format {
+        crate::models::ProviderFormat::AnthropicMessages => 5_000_000,
+        _ => 10_000_000,
+    };
+    if images.iter().any(|a| a.data.len() * 3 / 4 > limit)
+        || images.iter().map(|a| a.data.len()).sum::<usize>() > 16_000_000
+    {
+        return Err(AppError::Validation("Images exceed the provider or conversation size limit. Resize them or start a new chat.".into()));
+    }
+    Ok(())
+}
 fn validate_content(raw: &str) -> AppResult<String> {
     let content = raw.trim();
     if content.is_empty() {
@@ -75,6 +124,7 @@ pub fn heuristic_title(content: &str) -> String {
 
 fn user_message(conversation_id: &str, content: &str, now: &str) -> Message {
     Message {
+        attachments: vec![],
         id: new_id(),
         conversation_id: conversation_id.to_string(),
         role: Role::User,
@@ -96,6 +146,7 @@ fn assistant_placeholder(
     now: &str,
 ) -> Message {
     Message {
+        attachments: vec![],
         id: new_id(),
         conversation_id: conversation_id.to_string(),
         role: Role::Assistant,
@@ -125,6 +176,7 @@ fn messages_to_history(messages: &[Message]) -> Vec<ProviderMessage> {
                 Role::Assistant => ProviderRole::Assistant,
             };
             Some(ProviderMessage {
+                attachments: message.attachments.clone(),
                 role,
                 content: message.content.clone(),
             })
@@ -146,6 +198,7 @@ pub fn normalize_history(messages: Vec<ProviderMessage>) -> Vec<ProviderMessage>
         match out.last_mut() {
             Some(last) if last.role == message.role => {
                 last.content.push_str("\n\n");
+                last.attachments.extend(message.attachments.clone());
                 last.content.push_str(message.content.trim());
             }
             _ => out.push(message),
@@ -169,6 +222,12 @@ impl AppService {
             }
         }
 
+        if !input.attachments.is_empty() {
+            input.attachments = crate::media::prepare(input.attachments).await?;
+            if input.content.trim().is_empty() {
+                input.content = "Describe the attached files.".into();
+            }
+        }
         let content = validate_content(&input.content)?;
         let mut request = self
             .prepare_generation(&input.provider_id, &input.model)
@@ -182,11 +241,14 @@ impl AppService {
                 let detail = self.db.get_conversation(conversation_id.clone()).await?;
                 let mut raw = messages_to_history(&detail.messages);
                 raw.push(ProviderMessage {
+                    attachments: input.attachments.clone(),
                     role: ProviderRole::User,
                     content: content.clone(),
                 });
                 let history = normalize_history(raw);
-                let user = user_message(&conversation_id, &content, &now);
+                validate_media(&request, &history)?;
+                let mut user = user_message(&conversation_id, &content, &now);
+                user.attachments = input.attachments.clone();
                 let assistant =
                     assistant_placeholder(&conversation_id, &input.provider_id, &input.model, &now);
                 let summary = self
@@ -198,11 +260,14 @@ impl AppService {
             None => {
                 let conversation_id = new_id();
                 let history = normalize_history(vec![ProviderMessage {
+                    attachments: input.attachments.clone(),
                     role: ProviderRole::User,
                     content: content.clone(),
                 }]);
                 let title = heuristic_title(&content);
-                let user = user_message(&conversation_id, &content, &now);
+                validate_media(&request, &history)?;
+                let mut user = user_message(&conversation_id, &content, &now);
+                user.attachments = input.attachments.clone();
                 let assistant =
                     assistant_placeholder(&conversation_id, &input.provider_id, &input.model, &now);
                 let summary = self
@@ -261,10 +326,12 @@ impl AppService {
         }
         let mut raw = messages_to_history(&detail.messages[..index]);
         raw.push(ProviderMessage {
+            attachments: detail.messages[index].attachments.clone(),
             role: ProviderRole::User,
             content: content.clone(),
         });
         request.messages = normalize_history(raw);
+        validate_media(&request, &request.messages)?;
 
         let now = now_iso();
         let request_id = new_id();
@@ -336,6 +403,7 @@ impl AppService {
         let mut request = self
             .prepare_generation(&input.provider_id, &input.model)
             .await?;
+        validate_media(&request, &history)?;
         request.messages = history;
 
         let now = now_iso();

@@ -88,7 +88,7 @@ pub fn build_body(request: &ProviderRequest) -> Value {
                 ProviderRole::User => "user",
                 ProviderRole::Assistant => "model",
             };
-            json!({ "role": role, "parts": [{ "text": message.content }] })
+            json!({ "role": role, "parts": parts(message) })
         })
         .collect();
     body.insert("contents".into(), Value::Array(contents));
@@ -433,6 +433,26 @@ async fn read_stream(
     }
 }
 
+fn parts(message: &crate::models::ProviderMessage) -> serde_json::Value {
+    let mut parts = vec![json!({"text":message.content})];
+    for a in &message.attachments {
+        parts.push(json!({"inlineData":{"mimeType":a.mime,"data":a.data}}));
+    }
+    json!(parts)
+}
+#[test]
+fn image_content_block() {
+    let message = crate::models::ProviderMessage {
+        role: crate::models::ProviderRole::User,
+        content: "test".into(),
+        attachments: vec![crate::models::Attachment {
+            name: "x".into(),
+            mime: "image/png".into(),
+            data: "AA==".into(),
+        }],
+    };
+    assert!(parts(&message)[1]["inlineData"].is_object());
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -473,14 +493,17 @@ mod tests {
             system: "Be brief.".into(),
             messages: vec![
                 ProviderMessage {
+                    attachments: vec![],
                     role: ProviderRole::User,
                     content: "Hi".into(),
                 },
                 ProviderMessage {
+                    attachments: vec![],
                     role: ProviderRole::Assistant,
                     content: "Hello".into(),
                 },
                 ProviderMessage {
+                    attachments: vec![],
                     role: ProviderRole::User,
                     content: "Again".into(),
                 },

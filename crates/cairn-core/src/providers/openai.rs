@@ -88,7 +88,7 @@ pub fn build_body(request: &ProviderRequest) -> Value {
         messages.push(json!({ "role": "system", "content": request.system }));
     }
     for message in &request.messages {
-        messages.push(json!({ "role": message.role.as_str(), "content": message.content }));
+        messages.push(json!({ "role": message.role.as_str(), "content": parts(message) }));
     }
     body.insert("messages".into(), Value::Array(messages));
 
@@ -443,6 +443,29 @@ async fn read_stream(
     }
 }
 
+fn parts(message: &crate::models::ProviderMessage) -> serde_json::Value {
+    if message.attachments.is_empty() {
+        return json!(message.content);
+    }
+    let mut parts = vec![json!({"type":"text","text":message.content})];
+    for a in &message.attachments {
+        parts.push(json!({"type":"image_url","image_url":{"url":format!("data:{};base64,{}",a.mime,a.data)}}));
+    }
+    json!(parts)
+}
+#[test]
+fn image_content_block() {
+    let message = crate::models::ProviderMessage {
+        role: crate::models::ProviderRole::User,
+        content: "test".into(),
+        attachments: vec![crate::models::Attachment {
+            name: "x".into(),
+            mime: "image/png".into(),
+            data: "AA==".into(),
+        }],
+    };
+    assert!(parts(&message)[1]["image_url"].is_object());
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -488,14 +511,17 @@ mod tests {
             system: "Be concise.".into(),
             messages: vec![
                 ProviderMessage {
+                    attachments: vec![],
                     role: ProviderRole::User,
                     content: "Hi".into(),
                 },
                 ProviderMessage {
+                    attachments: vec![],
                     role: ProviderRole::Assistant,
                     content: "Hello".into(),
                 },
                 ProviderMessage {
+                    attachments: vec![],
                     role: ProviderRole::User,
                     content: "Again".into(),
                 },

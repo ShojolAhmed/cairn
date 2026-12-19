@@ -22,6 +22,8 @@ tracing-appender.workspace = true
 async-trait.workspace = true
 url.workspace = true
 keyring = { version = "3.6", default-features = false }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }

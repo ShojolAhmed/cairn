@@ -127,7 +127,9 @@ export interface ErrorPayload {
 export type Role = "user" | "assistant";
 export type MessageStatus = "complete" | "streaming" | "stopped" | "error" | "interrupted";
 
+export interface Attachment {name:string;mime:string;data:string}
 export interface Message {
+  attachments:Attachment[];
   id: string;
   conversationId: string;
   role: Role;
@@ -160,6 +162,7 @@ export interface ConversationDetail {
 }
 
 export interface StartChatInput {
+  attachments:Attachment[];
   conversationId: string | null;
   content: string;
   providerId: string;

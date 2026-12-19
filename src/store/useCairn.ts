@@ -292,6 +292,7 @@ function applyStartResult(
     activeConversationId: conversationId,
     loadingConversationId:
       state.loadingConversationId === conversationId ? null : state.loadingConversationId,
+    files:omitKeys(state.files,draftKey),
     drafts: omitKeys(state.drafts, draftKey),
     starting: false,
     mobileSidebarOpen: false,
@@ -309,6 +310,7 @@ interface CairnState {
   details: Record<string, ConversationDetail>;
   activeConversationId: string | null;
   loadingConversationId: string | null;
+  files:Record<string,import("../types").Attachment[]>;
   drafts: Record<string, string>;
   activeStreams: Record<string, ActiveStream>;
   pendingStartConversations: Record<string, true>;
@@ -419,6 +421,7 @@ export const useCairn = create<CairnState>((set, get) => ({
   details: {},
   activeConversationId: null,
   loadingConversationId: null,
+  files:{},
   drafts: {},
   activeStreams: {},
   pendingStartConversations: {},
@@ -591,7 +594,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     const conversationId = state.activeConversationId;
     const draftKey = conversationId ?? NEW_KEY;
     const text = (override ?? state.drafts[draftKey] ?? "").trim();
-    if (!text) return;
+    if (!text && !state.files[draftKey]?.length) return;
     if (conversationId && state.activeStreams[conversationId]) return;
     if (conversationId && state.loadingConversationId === conversationId) return;
 
@@ -609,6 +612,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     try {
       const result = await api.startChat({
         conversationId,
+        attachments:state.files[draftKey]??[],
         content: text,
         providerId: selection.provider.id,
         model: selection.model,
@@ -854,7 +858,8 @@ export const useCairn = create<CairnState>((set, get) => ({
         activeStreams: {},
         pendingEvents: {},
         pendingStartConversations: {},
-        drafts: {},
+        files:{},
+  drafts: {},
         loadingConversationId: null,
         settings: { ...state.settings, lastConversationId: null },
       }));

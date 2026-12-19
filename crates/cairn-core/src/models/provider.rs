@@ -213,6 +213,7 @@ pub struct ConnectionTestResult {
 /// Lightweight protocol-neutral chat message used by all adapters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderMessage {
+    pub attachments: Vec<super::Attachment>,
     pub role: ProviderRole,
     pub content: String,
 }

@@ -4,7 +4,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, Square, Paperclip } from "lucide-react";
 import { modKeyLabel } from "../lib/format";
 import { NEW_KEY, useCairn } from "../store/useCairn";
 import { ModelPicker } from "./ModelPicker";
@@ -17,6 +17,24 @@ interface ComposerProps {
 export function Composer({ onOwnMessage }: ComposerProps) {
   const activeConversationId = useCairn((state) => state.activeConversationId);
   const draftKey = activeConversationId ?? NEW_KEY;
+  const files=useCairn(s=>s.files[draftKey]);
+  const [reading,setReading]=useState(false);
+  const picker=useRef<HTMLInputElement>(null);
+  async function attach(file:File){
+    setReading(true);
+    try{
+      if((files?.length??0)>=4 || file.size>10000000 || !["image/png","image/jpeg","image/webp"].includes(file.type))
+        throw Error("Choose up to four PNG, JPEG or WebP images, each under 10 MB.");
+      const data=await new Promise<string>((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+        reader.onerror=()=>reject(Error("Cannot read file."));
+        reader.readAsDataURL(file);
+      });
+      useCairn.setState(s=>({files:{...s.files,[draftKey]:[...(s.files[draftKey]??[]),{name:file.name,mime:file.type,data}]}}));
+    }catch(error){useCairn.getState().pushToast({tone:"error",title:"Could not attach",message:String(error)})}
+    finally{setReading(false)}
+  }
   const draft = useCairn((state) => state.drafts[draftKey] ?? "");
   const loadingConversationId = useCairn((state) => state.loadingConversationId);
   const activeStream = useCairn((state) =>
@@ -36,7 +54,7 @@ export function Composer({ onOwnMessage }: ComposerProps) {
   const isStreaming = Boolean(activeStream);
   const isLoadingConversation =
     activeConversationId !== null && loadingConversationId === activeConversationId;
-  const canSend = draft.trim().length > 0 && !isStreaming && !starting && !isLoadingConversation;
+  const canSend = !reading && (draft.trim().length > 0 || !!files?.length) && !isStreaming && !starting && !isLoadingConversation;
 
   useEffect(() => {
     if (!isStreaming) setStopping(false);
@@ -102,6 +120,14 @@ export function Composer({ onOwnMessage }: ComposerProps) {
   return (
     <div className="composer">
       <div className="composer__box">
+        <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{
+          const file=e.target.files?.[0]; e.target.value=""; if(file) void attach(file);
+        }}/>
+        {!!files?.length && <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{files.map((f,i)=>
+          <button key={i} className="btn btn--secondary" title={"Remove "+f.name} disabled={starting||reading}
+            onClick={()=>useCairn.setState(s=>({files:{...s.files,[draftKey]:files.filter((_,j)=>i!==j)}}))}>
+            <img width={36} height={36} style={{objectFit:"cover"}} src={"data:"+f.mime+";base64,"+f.data} alt={f.name}/> ×
+          </button>)}</div>}
         <textarea
           ref={textareaRef}
           className="composer__input"
@@ -118,6 +144,7 @@ export function Composer({ onOwnMessage }: ComposerProps) {
         <div className="composer__footer">
           <ModelPicker />
           <div className="composer__controls">
+            <button type="button" className="icon-btn icon-btn--ghost" title="Attach image" aria-label="Attach image" disabled={reading||starting} onClick={()=>picker.current?.click()}>{reading?<Spinner size={15}/>:<Paperclip size={16}/>}</button>
             {!isStreaming && (
               <span className="composer__hint" title={hintTitle}>
                 {sendShortcut === "enter" ? (
