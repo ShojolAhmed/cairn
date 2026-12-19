@@ -64,10 +64,7 @@ export function PromptLibrary({ draft }: { draft: string }) {
         className="prompt-library"
         labelledBy="prompt-heading"
       >
-        <header className="prompt-library__header">
-          <h2 className="dialog-title" id="prompt-heading">
-            Prompt library
-          </h2>
+        <div className="dialog-topbar">
           <button
             className="icon-btn icon-btn--md icon-btn--ghost"
             aria-label="Close prompt library"
@@ -76,8 +73,11 @@ export function PromptLibrary({ draft }: { draft: string }) {
           >
             <X size={17} />
           </button>
-        </header>
+        </div>
         <div className="prompt-library__body">
+          <h2 className="dialog-title" id="prompt-heading">
+            Prompt library
+          </h2>
           {prompts.length > 0 && (
             <div className="prompt-library__picker">
               <div className="select-wrap">

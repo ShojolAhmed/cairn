@@ -1333,6 +1333,17 @@ html[data-rendering="software"] .sidebar-backdrop {
   animation: modal-in 0.24s var(--ease) both;
 }
 
+.dialog-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 48px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--line-faint);
+  background: var(--surface-raised);
+}
+
 .confirm-dialog,
 .rename-dialog {
   width: min(432px, calc(100vw - 32px));
@@ -1678,7 +1689,6 @@ html[data-rendering="software"] .sidebar-backdrop {
   overflow: hidden;
 }
 
-.prompt-library__header,
 .prompt-library__picker,
 .prompt-library__footer,
 .prompt-library__actions {
@@ -1687,22 +1697,12 @@ html[data-rendering="software"] .sidebar-backdrop {
   gap: var(--space-2);
 }
 
-.prompt-library__header {
-  flex-shrink: 0;
-  justify-content: space-between;
-  padding: var(--space-8) var(--space-6) var(--space-5);
-}
-
-.prompt-library__header .icon-btn {
-  margin-right: calc(-1 * var(--space-2));
-}
-
 .prompt-library__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   overflow-y: auto;
-  padding: var(--space-1) var(--space-6) var(--space-5);
+  padding: var(--space-5) var(--space-6);
 }
 
 .prompt-library__body > * {

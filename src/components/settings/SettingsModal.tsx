@@ -102,10 +102,10 @@ export function SettingsModal() {
           {/* The close control lives in its own slim chrome bar above every
               panel, so it can never overlap panel headers, status pills, or
               scrolled content and sits in the same spot on every tab. */}
-          <div className="settings__topbar">
+          <div className="dialog-topbar">
             <button
               type="button"
-              className="icon-btn icon-btn--md icon-btn--ghost settings__close"
+              className="icon-btn icon-btn--md icon-btn--ghost"
               aria-label="Close settings"
               title="Close settings (Esc)"
               onClick={attemptClose}
