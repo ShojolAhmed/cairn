@@ -70,6 +70,7 @@ interface StreamState {
 const DEFAULT_SETTINGS: AppSettings = {
   theme: "system",
   sendShortcut: "enter",
+  prompts:[],
   systemPrompt: "",
   activeProviderId: null,
   activeModel: null,

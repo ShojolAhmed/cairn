@@ -8,6 +8,7 @@ import { ArrowUp, Square, Paperclip } from "lucide-react";
 import { api } from "../lib/api";
 import { modKeyLabel } from "../lib/format";
 import { NEW_KEY, useCairn } from "../store/useCairn";
+import { PromptLibrary } from "./PromptLibrary";
 import { ModelPicker } from "./ModelPicker";
 import { Kbd, Spinner } from "./Primitives";
 
@@ -148,6 +149,7 @@ export function Composer({ onOwnMessage }: ComposerProps) {
         <div className="composer__footer">
           <ModelPicker />
           <div className="composer__controls">
+            <PromptLibrary draft={draft}/>
             <button type="button" className="icon-btn icon-btn--ghost" title="Attach image or document" aria-label="Attach image or document" disabled={reading||starting} onClick={()=>picker.current?.click()}>{reading?<Spinner size={15}/>:<Paperclip size={16}/>}</button>
             {!isStreaming && (
               <span className="composer__hint" title={hintTitle}>

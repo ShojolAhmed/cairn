@@ -57,6 +57,11 @@ mod tests {
         let mut updated = defaults.clone();
         updated.theme = ThemePreference::Dark;
         updated.send_shortcut = SendShortcut::ModEnter;
+        updated.prompts.push(crate::SavedPrompt {
+            title: "Test".into(),
+            body: "Be brief".into(),
+            system: true,
+        });
         updated.active_provider_id = Some("openai".into());
         updated.active_model = Some("gpt-test".into());
         db.save_settings(updated.clone()).await.unwrap();

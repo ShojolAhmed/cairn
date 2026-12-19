@@ -131,6 +131,16 @@ impl AppService {
     }
 
     pub async fn update_settings(&self, settings: AppSettings) -> AppResult<AppSettings> {
+        if settings.prompts.len() > 100
+            || settings.prompts.iter().any(|p| {
+                p.title.trim().is_empty()
+                    || p.title.chars().count() > 80
+                    || p.body.trim().is_empty()
+                    || p.body.chars().count() > MAX_SYSTEM_PROMPT_CHARS
+            })
+        {
+            return Err(AppError::Validation("Save up to 100 prompts with titles up to 80 characters and text up to 12,000 characters.".into()));
+        }
         if settings.system_prompt.chars().count() > MAX_SYSTEM_PROMPT_CHARS {
             return Err(AppError::Validation(format!(
                 "The system prompt is too long. Keep it under {MAX_SYSTEM_PROMPT_CHARS} characters."

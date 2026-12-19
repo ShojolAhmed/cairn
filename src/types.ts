@@ -7,6 +7,7 @@ export type SendShortcut = "enter" | "mod_enter";
 export interface AppSettings {
   theme: ThemePreference;
   sendShortcut: SendShortcut;
+  prompts:{title:string;body:string;system:boolean}[];
   systemPrompt: string;
   activeProviderId: string | null;
   activeModel: string | null;
