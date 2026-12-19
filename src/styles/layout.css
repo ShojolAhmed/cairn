@@ -750,21 +750,32 @@
   overflow-x: hidden;
   padding: var(--space-6) var(--space-6) var(--space-8);
   overscroll-behavior: contain;
-  /* Fade content smoothly into both scroll edges so lines never end on a hard cut. */
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--space-4),
-    #000 calc(100% - var(--space-12)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--space-4),
-    #000 calc(100% - var(--space-12)),
-    transparent 100%
-  );
+  /* Fade content smoothly into both scroll edges so lines never end on a hard cut.
+     The second solid mask layer leaves the 10px scrollbar gutter (base.css) unmasked. */
+  -webkit-mask-image:
+    linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 var(--space-4),
+      #000 calc(100% - var(--space-12)),
+      transparent 100%
+    ),
+    linear-gradient(#000, #000);
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 var(--space-4),
+      #000 calc(100% - var(--space-12)),
+      transparent 100%
+    ),
+    linear-gradient(#000, #000);
+  -webkit-mask-size: calc(100% - 10px) 100%, 10px 100%;
+  mask-size: calc(100% - 10px) 100%, 10px 100%;
+  -webkit-mask-position: left top, right top;
+  mask-position: left top, right top;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
 .chat-scroll--empty {
