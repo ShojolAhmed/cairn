@@ -215,3 +215,21 @@ gutter for the overlay.
 **Consequences.** One consistent close position on every tab, no overlap with
 provider status pills or scrolled content, and no per-panel padding hacks.
 The top bar costs a small amount of vertical space, reduced on short windows.
+
+## D16. Disable WebView2 GPU acceleration while RTSS is running
+
+**Context.** RivaTuner Statistics Server (RTSS) injects `RTSSHooks64.dll` into
+`msedgewebview2.exe`. Its DXGI hook intermittently crashes the WebView2 browser
+process on startup with an access violation (`0xC0000005`), leaving the Cairn
+window blank while the Rust process stays alive and logs a normal startup.
+
+**Decision.** On Windows, detect `RTSS.exe` / `RTSSHooksLoader` before Tauri
+creates the WebView2 environment. When present, append `--disable-gpu` to
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (preserving any existing arguments) so
+the browser process never loads DXGI, and log a warning. Users without RTSS
+keep hardware acceleration.
+
+**Consequences.** Cairn starts reliably on machines running RTSS, at the cost
+of software-rendered WebView2 on those machines only. Removing the need for
+the workaround still requires an RTSS update or excluding `msedgewebview2.exe`
+in RTSS.

@@ -295,10 +295,99 @@ fn log_frontend_event(level: String, message: String) {
     }
 }
 
+/// Mirrors the environment variable WebView2 appends to its browser arguments.
+const WEBVIEW2_ADDITIONAL_ARGS_ENV: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+const RTSS_GPU_WORKAROUND_ARG: &str = "--disable-gpu";
+
+/// Returns the updated argument string, or `None` when the flag is already set.
+fn with_disable_gpu_arg(existing: &str) -> Option<String> {
+    if existing
+        .split_whitespace()
+        .any(|argument| argument == RTSS_GPU_WORKAROUND_ARG)
+    {
+        return None;
+    }
+    let existing = existing.trim();
+    Some(if existing.is_empty() {
+        RTSS_GPU_WORKAROUND_ARG.to_string()
+    } else {
+        format!("{existing} {RTSS_GPU_WORKAROUND_ARG}")
+    })
+}
+
+fn is_rtss_process_name(name: &str) -> bool {
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "rtss.exe" | "rtsshooksloader64.exe" | "rtsshooksloader.exe"
+    )
+}
+
+/// RivaTuner Statistics Server injects `RTSSHooks64.dll` into the WebView2
+/// browser process. Its stale DXGI hook crashes the browser process on
+/// startup (0xC0000005), leaving the Cairn window blank. Disabling WebView2's
+/// GPU path while RTSS is running keeps DXGI out of that process and avoids
+/// the crash.
+#[cfg(windows)]
+fn rtss_is_running() -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return false;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = false;
+        if Process32FirstW(snapshot, &mut entry) != 0 {
+            loop {
+                let name_len = entry
+                    .szExeFile
+                    .iter()
+                    .position(|&unit| unit == 0)
+                    .unwrap_or(entry.szExeFile.len());
+                let name = String::from_utf16_lossy(&entry.szExeFile[..name_len]);
+                if is_rtss_process_name(&name) {
+                    found = true;
+                    break;
+                }
+                if Process32NextW(snapshot, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snapshot);
+        found
+    }
+}
+
+#[cfg(not(windows))]
+fn rtss_is_running() -> bool {
+    false
+}
+
+/// Applies the RTSS workaround before Tauri creates the WebView2 environment.
+/// Returns `true` when RTSS was detected.
+fn configure_webview_gpu_workaround() -> bool {
+    if !rtss_is_running() {
+        return false;
+    }
+    let existing = std::env::var(WEBVIEW2_ADDITIONAL_ARGS_ENV).unwrap_or_default();
+    if let Some(updated) = with_disable_gpu_arg(&existing) {
+        std::env::set_var(WEBVIEW2_ADDITIONAL_ARGS_ENV, updated);
+    }
+    true
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let rtss_detected = configure_webview_gpu_workaround();
     tauri::Builder::default()
-        .setup(|app| {
+        .setup(move |app| {
             let data_dir = app.path().app_data_dir().map_err(|error| {
                 std::io::Error::other(format!("cannot resolve app data directory: {error}"))
             })?;
@@ -321,6 +410,11 @@ pub fn run() {
                 service: Arc::new(service),
                 _log_guard: Mutex::new(log_guard),
             });
+            if rtss_detected {
+                tracing::warn!(
+                    "RivaTuner Statistics Server detected; WebView2 GPU acceleration disabled to avoid RTSSHooks64.dll startup crashes"
+                );
+            }
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "Cairn desktop started");
             Ok(())
         })
@@ -348,4 +442,30 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Cairn");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_rtss_process_name, with_disable_gpu_arg};
+
+    #[test]
+    fn detects_rtss_processes_case_insensitively() {
+        assert!(is_rtss_process_name("RTSS.exe"));
+        assert!(is_rtss_process_name("rtsshooksloader64.exe"));
+        assert!(is_rtss_process_name("RTSSHooksLoader.exe"));
+        assert!(!is_rtss_process_name("msedgewebview2.exe"));
+    }
+
+    #[test]
+    fn appends_disable_gpu_without_dropping_existing_arguments() {
+        assert_eq!(with_disable_gpu_arg("").as_deref(), Some("--disable-gpu"));
+        assert_eq!(
+            with_disable_gpu_arg("--remote-debugging-port=9222").as_deref(),
+            Some("--remote-debugging-port=9222 --disable-gpu")
+        );
+        assert_eq!(
+            with_disable_gpu_arg("--remote-debugging-port=9222 --disable-gpu"),
+            None
+        );
+    }
 }
