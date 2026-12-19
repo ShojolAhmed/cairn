@@ -12,6 +12,45 @@ export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="kbd">{children}</kbd>;
 }
 
+interface SegmentedProps<T extends string> {
+  label: string;
+  disabled?: boolean;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}
+
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: SegmentedProps<T>) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            disabled={disabled}
+            aria-checked={active}
+            className={cx("segmented__item", active && "is-active")}
+            onClick={() => {
+              if (!active) onChange(option.value);
+            }}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;

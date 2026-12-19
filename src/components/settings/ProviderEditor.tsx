@@ -53,7 +53,7 @@ import type {
   ReasoningMode,
 } from "../../types";
 import { ErrorDiagnosticsPanel } from "../ErrorDiagnostics";
-import { ProviderMark, Spinner } from "../Primitives";
+import { ProviderMark, Segmented, Spinner } from "../Primitives";
 
 const PLACEHOLDER_URL: Record<ProviderFormat, string> = {
   openai_chat: "https://api.openai.com/v1",
@@ -210,37 +210,6 @@ function NoticeBanner({ tone, title, message, hint, meta, children, onDismiss }:
           <X size={14} />
         </button>
       )}
-    </div>
-  );
-}
-
-interface SegmentedProps<T extends string> {
-  label: string;
-  value: T;
-  options: Array<{ value: T; label: string }>;
-  onChange: (value: T) => void;
-}
-
-function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
-  return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            className={cx("segmented__item", active && "is-active")}
-            onClick={() => {
-              if (!active) onChange(option.value);
-            }}
-          >
-            {option.label}
-          </button>
-        );
-      })}
     </div>
   );
 }

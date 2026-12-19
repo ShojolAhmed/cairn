@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
-import { Spinner } from "../Primitives";
+import { Download, MessageSquareText, Upload } from "lucide-react";
+import { Segmented, Spinner } from "../Primitives";
 import { api } from "../../lib/api";
 import { useCairn } from "../../store/useCairn";
 
@@ -14,7 +14,8 @@ export function Transfer() {
   const [action, setAction] = useState<"import" | "export" | null>(null);
   const [failed, setFailed] = useState(false);
   const busy = action !== null;
-  const selected = conversations.some((c) => c.id === id) ? id : (conversations[0]?.id ?? "");
+  const conversation = conversations.find((c) => c.id === id) ?? conversations[0];
+  const selected = conversation?.id ?? "";
   const input = useRef<HTMLInputElement>(null);
   async function transfer(file: File | null, markdown = false) {
     setFailed(false);
@@ -79,10 +80,12 @@ export function Transfer() {
           <label className="field-label" htmlFor="export-chat">
             Conversation
           </label>
-          <div className="select-wrap">
+          <div className="select-wrap transfer__picker">
+            <MessageSquareText size={15} aria-hidden="true" />
             <select
               className="select-input"
               id="export-chat"
+              title={conversation?.title}
               disabled={busy || !selected}
               value={selected}
               onChange={(e) => {
@@ -97,27 +100,26 @@ export function Transfer() {
                 </option>
               ))}
             </select>
+            <span className="transfer__title" aria-hidden="true">
+              {conversation?.title ?? "No conversations yet"}
+            </span>
           </div>
         </div>
         <div className="dialog-field">
-          <label className="field-label" htmlFor="export-format">
-            Format
-          </label>
-          <div className="select-wrap">
-            <select
-              className="select-input"
-              id="export-format"
-              value={format}
-              disabled={busy || !selected}
-              onChange={(e) => {
-                setFormat(e.target.value);
-                setStatus("");
-              }}
-            >
-              <option value="json">JSON</option>
-              <option value="md">Markdown</option>
-            </select>
-          </div>
+          <span className="field-label">Format</span>
+          <Segmented
+            label="Export format"
+            value={format}
+            disabled={busy || !selected}
+            options={[
+              { value: "json", label: "JSON" },
+              { value: "md", label: "Markdown" },
+            ]}
+            onChange={(value) => {
+              setFormat(value);
+              setStatus("");
+            }}
+          />
         </div>
         <button
           className="btn btn--secondary"

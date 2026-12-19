@@ -1688,8 +1688,9 @@ html[data-rendering="software"] .sidebar-backdrop {
 }
 
 .prompt-library__header {
+  flex-shrink: 0;
   justify-content: space-between;
-  padding: var(--space-5) var(--space-6) var(--space-4);
+  padding: var(--space-8) var(--space-6) var(--space-5);
 }
 
 .prompt-library__header .icon-btn {
