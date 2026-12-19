@@ -95,6 +95,20 @@ impl Database {
         })
         .await
     }
+    pub(crate) async fn import_detail(
+        &self,
+        detail: ConversationDetail,
+    ) -> AppResult<ConversationSummary> {
+        self.run(move|conn|{
+ let tx=conn.transaction()?;
+ let c=detail.conversation;
+ tx.execute("INSERT INTO conversations (id,title,created_at,updated_at,pinned,archived,tags) VALUES (?,?,?,?,?,?,?)",params![c.id,c.title,c.created_at,c.updated_at,c.pinned,c.archived,c.tags])?;
+ for m in detail.messages{insert_message_row(&tx,&m)?}
+ let result=fetch_summary(&tx,&c.id)?.ok_or_else(||AppError::NotFound("Import missing.".into()))?;
+ tx.commit()?;
+ Ok(result)
+ }).await
+    }
     pub async fn search_history(&self, query: String) -> AppResult<Vec<String>> {
         let terms = query
             .split_whitespace()

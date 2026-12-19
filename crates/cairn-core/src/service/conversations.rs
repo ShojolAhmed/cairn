@@ -22,6 +22,13 @@ fn validate_title(raw: &str) -> AppResult<String> {
     Ok(title)
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Export {
+    version: u32,
+    detail: ConversationDetail,
+}
+const MAX_EXPORT: usize = 32 * 1024 * 1024;
+
 impl AppService {
     pub async fn list_conversations(&self) -> AppResult<Vec<ConversationSummary>> {
         self.db.list_conversations().await
@@ -58,6 +65,93 @@ impl AppService {
             .pop()
             .ok_or_else(|| AppError::Validation("Missing file.".into()))
     }
+    pub async fn export_chat(&self, id: String, markdown: bool) -> AppResult<String> {
+        let mut detail = self.get_conversation(id).await?;
+        for m in &mut detail.messages {
+            m.error = None;
+        }
+        if markdown {
+            let mut text = format!("# {}\n", detail.conversation.title);
+            for m in detail.messages {
+                text.push_str(&format!("\n## {}\n\n{}\n", m.role.as_str(), m.content));
+                for file in m.attachments {
+                    text.push_str(&format!(
+                        "\nAttachment — {}\n\n{}\n",
+                        file.name,
+                        file.text.unwrap_or_default()
+                    ));
+                }
+            }
+            return Ok(text);
+        }
+        tokio::task::spawn_blocking(move || {
+            let data = serde_json::to_string(&Export { version: 1, detail })
+                .map_err(|e| AppError::Storage(e.to_string()))?;
+            if data.len() > MAX_EXPORT {
+                return Err(AppError::Validation(
+                    "JSON exceeds 32 MiB. Export as Markdown instead.".into(),
+                ));
+            }
+            Ok(data)
+        })
+        .await
+        .map_err(|e| AppError::Storage(e.to_string()))?
+    }
+
+    pub async fn import_chat(&self, data: String) -> AppResult<ConversationSummary> {
+        let invalid = || {
+            AppError::Validation(
+                "Choose a valid Cairn v1 conversation JSON file up to 32 MiB.".into(),
+            )
+        };
+        if data.len() > MAX_EXPORT {
+            return Err(invalid());
+        }
+        let Export {
+            version,
+            mut detail,
+        } = tokio::task::spawn_blocking(move || serde_json::from_str::<Export>(&data))
+            .await
+            .map_err(|_| invalid())?
+            .map_err(|_| invalid())?;
+        if version != 1
+            || detail.messages.is_empty()
+            || detail.messages.len() > 10000
+            || detail.conversation.tags.chars().count() > 240
+        {
+            return Err(invalid());
+        }
+        let c = &mut detail.conversation;
+        c.title = validate_title(&c.title)?;
+        c.id = crate::new_id();
+        c.created_at = crate::now_iso();
+        c.updated_at = c.created_at.clone();
+        c.model_override = None;
+        let mut previous = String::new();
+        for m in &mut detail.messages {
+            if chrono::DateTime::parse_from_rfc3339(&m.created_at).is_err()
+                || m.created_at < previous
+            {
+                return Err(invalid());
+            }
+            previous = m.created_at.clone();
+            m.updated_at = m.created_at.clone();
+            m.id = crate::new_id();
+            m.conversation_id = c.id.clone();
+            m.error = None;
+            if m.status == crate::MessageStatus::Streaming {
+                m.status = crate::MessageStatus::Interrupted;
+            }
+            if !m.attachments.is_empty() {
+                if m.role != crate::Role::User {
+                    return Err(invalid());
+                }
+                m.attachments = crate::media::prepare(std::mem::take(&mut m.attachments)).await?;
+            }
+        }
+        self.db.import_detail(detail).await
+    }
+
     pub async fn search_history(&self, query: String) -> AppResult<Vec<String>> {
         if query.len() > 1024 {
             return Err(AppError::Validation("Shorten your search.".into()));
@@ -150,6 +244,26 @@ mod tests {
     use super::*;
     use crate::secrets::MemorySecretStore;
 
+    #[tokio::test]
+    async fn portable_round_trip() {
+        let service = AppService::new_in_memory(Arc::new(MemorySecretStore::new()))
+            .await
+            .unwrap();
+        assert!(service.import_chat("{}".into()).await.is_err());
+        let data = serde_json::json!({"version":1,"detail":{"conversation":{"id":"old","title":"Title","createdAt":"","updatedAt":"","archived":false,"tags":"tag","pinned":true,"messageCount":1,"preview":""},"messages":[{"id":"old","conversationId":"old","role":"user","content":"example","reasoning":"","status":"complete","createdAt":crate::now_iso(),"updatedAt":""}]}});
+        let first = service.import_chat(data.to_string()).await.unwrap();
+        let copy = service
+            .import_chat(service.export_chat(first.id.clone(), false).await.unwrap())
+            .await
+            .unwrap();
+        assert_ne!(first.id, copy.id);
+        assert!(copy.pinned);
+        assert!(service
+            .export_chat(copy.id, true)
+            .await
+            .unwrap()
+            .contains("example"));
+    }
     #[tokio::test]
     async fn settings_validation_blocks_oversized_prompts_and_dangling_pointers() {
         let service = AppService::new_in_memory(Arc::new(MemorySecretStore::new()))

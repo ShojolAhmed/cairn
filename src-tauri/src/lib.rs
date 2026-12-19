@@ -139,6 +139,27 @@ async fn search_history(
 }
 
 #[tauri::command]
+async fn export_chat(
+    state: State<'_, AppState>,
+    id: String,
+    markdown: bool,
+) -> Result<String, ErrorPayload> {
+    state
+        .service
+        .export_chat(id, markdown)
+        .await
+        .map_err(to_ipc)
+}
+
+#[tauri::command]
+async fn import_chat(
+    state: State<'_, AppState>,
+    data: String,
+) -> Result<ConversationSummary, ErrorPayload> {
+    state.service.import_chat(data).await.map_err(to_ipc)
+}
+
+#[tauri::command]
 async fn rename_conversation(
     state: State<'_, AppState>,
     id: String,
@@ -479,6 +500,8 @@ pub fn run() {
             organize,
             preview_file,
             search_history,
+            export_chat,
+            import_chat,
             rename_conversation,
             set_conversation_pinned,
             delete_conversation,

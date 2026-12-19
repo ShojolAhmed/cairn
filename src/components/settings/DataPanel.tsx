@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { Transfer } from "./Transfer";
 import { copyText, cx } from "../../lib/format";
 import { useCairn } from "../../store/useCairn";
 import { Spinner } from "../Primitives";
@@ -199,6 +200,7 @@ export function DataPanel() {
             </div>
           </section>
 
+          <Transfer/>
           <section className="settings-section settings-section--danger">
             <div className="settings-section__intro settings-section__intro--row">
               <div>
