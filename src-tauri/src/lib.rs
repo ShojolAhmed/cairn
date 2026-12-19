@@ -123,6 +123,14 @@ async fn organize(
 }
 
 #[tauri::command]
+async fn preview_file(
+    state: State<'_, AppState>,
+    file: cairn_core::Attachment,
+) -> Result<cairn_core::Attachment, ErrorPayload> {
+    state.service.preview_file(file).await.map_err(to_ipc)
+}
+
+#[tauri::command]
 async fn rename_conversation(
     state: State<'_, AppState>,
     id: String,
@@ -461,6 +469,7 @@ pub fn run() {
             set_model_override,
             branch_conversation,
             organize,
+            preview_file,
             rename_conversation,
             set_conversation_pinned,
             delete_conversation,

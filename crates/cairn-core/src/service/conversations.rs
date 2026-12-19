@@ -52,6 +52,12 @@ impl AppService {
         }
         self.db.set_model_override(id, choice).await
     }
+    pub async fn preview_file(&self, file: crate::Attachment) -> AppResult<crate::Attachment> {
+        crate::media::prepare(vec![file])
+            .await?
+            .pop()
+            .ok_or_else(|| AppError::Validation("Missing file.".into()))
+    }
     pub async fn organize(
         &self,
         id: String,

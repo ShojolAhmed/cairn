@@ -127,7 +127,7 @@ export interface ErrorPayload {
 export type Role = "user" | "assistant";
 export type MessageStatus = "complete" | "streaming" | "stopped" | "error" | "interrupted";
 
-export interface Attachment {name:string;mime:string;data:string}
+export interface Attachment {text?:string|null;name:string;mime:string;data:string}
 export interface Message {
   attachments:Attachment[];
   id: string;

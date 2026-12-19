@@ -204,7 +204,7 @@ function UserMessage({ message, hasLaterMessages, canEdit }: UserMessageProps) {
   return (
     <article className="message message--user" aria-label="Your message">
       <div className="user-bubble">
-        {message.attachments.map((f,i)=><img key={i} alt={f.name} style={{maxWidth:"100%",maxHeight:220,borderRadius:10}} src={"data:"+f.mime+";base64,"+f.data}/>)}
+        {message.attachments.map((f,i)=>f.text?<details key={i}><summary>{f.name}</summary><pre style={{whiteSpace:"pre-wrap",maxHeight:240,overflow:"auto"}}>{f.text}</pre></details>:<img key={i} alt={f.name} style={{maxWidth:"100%",maxHeight:220,borderRadius:10}} src={"data:"+f.mime+";base64,"+f.data}/>)}
         <p>{message.content}</p>
       </div>
       <div className="message-actions message-actions--user">

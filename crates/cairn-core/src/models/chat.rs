@@ -191,6 +191,8 @@ pub struct ChatStreamHandle {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attachment {
+    #[serde(default)]
+    pub text: Option<String>,
     pub name: String,
     pub mime: String,
     pub data: String,

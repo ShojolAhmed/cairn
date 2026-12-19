@@ -422,6 +422,7 @@ fn image_content_block() {
         role: crate::models::ProviderRole::User,
         content: "test".into(),
         attachments: vec![crate::models::Attachment {
+            text: None,
             name: "x".into(),
             mime: "image/png".into(),
             data: "AA==".into(),

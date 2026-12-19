@@ -191,7 +191,15 @@ fn messages_to_history(messages: &[Message]) -> Vec<ProviderMessage> {
 /// assistant message (if malformed data ever produces one) is dropped.
 pub fn normalize_history(messages: Vec<ProviderMessage>) -> Vec<ProviderMessage> {
     let mut out: Vec<ProviderMessage> = Vec::new();
-    for message in messages {
+    for mut message in messages {
+        for file in &message.attachments {
+            if let Some(text) = &file.text {
+                message
+                    .content
+                    .push_str(&format!("\n\nAttached document ({})\n{}", file.name, text));
+            }
+        }
+        message.attachments.retain(|a| a.text.is_none());
         if message.content.trim().is_empty() {
             continue;
         }
