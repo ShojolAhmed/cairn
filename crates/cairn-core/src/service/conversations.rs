@@ -31,6 +31,9 @@ impl AppService {
         self.db.get_conversation(id).await
     }
 
+    pub async fn branch(&self, source: String, anchor: String) -> AppResult<ConversationSummary> {
+        self.db.branch(source, anchor).await
+    }
     pub async fn set_model_override(
         &self,
         id: String,

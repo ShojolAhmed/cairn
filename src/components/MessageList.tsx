@@ -9,17 +9,37 @@ import {
   CircleStop,
   Copy,
   Pencil,
+  GitBranch,
   RotateCcw,
   Send,
   Unplug,
 } from "lucide-react";
 import { copyText, cx } from "../lib/format";
+import { api } from "../lib/api";
+import { toErrorPayload } from "../lib/errors";
 import { useCairn } from "../store/useCairn";
 import type { Message, ProviderConfig } from "../types";
 import { ErrorCard } from "./ErrorCard";
 import { Markdown } from "./Markdown";
 import { ProviderMark, Spinner } from "./Primitives";
 import { ReasoningPanel } from "./ReasoningPanel";
+
+function BranchAction({message,busy}:{message:Message,busy:boolean}) {
+  const [pending,setPending]=useState(false);
+  async function branch(){
+    setPending(true);
+    try {
+      const summary=await api.branch(message.conversationId,message.id);
+      useCairn.setState(state=>({conversations:[summary,...state.conversations]}));
+      await useCairn.getState().selectConversation(summary.id);
+    } catch(error){
+      useCairn.getState().pushToast({tone:"error",title:"Could not branch",message:toErrorPayload(error).message});
+    } finally {setPending(false)}
+  }
+  return <button className="msg-action" disabled={busy||pending} onClick={branch} title="Copy this conversation through this reply">
+    <GitBranch size={14}/><span>{pending?"Branching…":"Branch"}</span>
+  </button>
+}
 
 function CopyAction({ text, className }: { text: string; className?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -305,6 +325,7 @@ function AssistantMessage({
 
       {!streaming && (
         <div className="message-actions message-actions--assistant">
+          {hasContent && <BranchAction message={message} busy={busy}/>}
           {hasContent && <CopyAction text={message.content} />}
           <button
             type="button"
