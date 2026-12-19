@@ -748,14 +748,19 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: var(--space-6) var(--space-6) var(--space-2);
+  padding: var(--space-6) var(--space-6) var(--space-4);
   overscroll-behavior: contain;
+  /* Softly fade scrolled content above the composer instead of hard-clipping it. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-8)), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-8)), transparent 100%);
 }
 
 .chat-scroll--empty {
   display: flex;
   padding: 0 var(--space-6);
   overflow-y: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .chat-loading {
@@ -1486,7 +1491,7 @@
   }
 
   .chat-scroll {
-    padding: var(--space-5) var(--space-4) var(--space-2);
+    padding: var(--space-5) var(--space-4) var(--space-4);
   }
 
   .composer-area {
