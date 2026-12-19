@@ -207,6 +207,21 @@ impl Provider for AnthropicProvider {
     }
 }
 
+fn counts(value: &Value) -> Option<StreamChunk> {
+    let u = value
+        .get("usage")
+        .or_else(|| value.pointer("/message/usage"))?;
+    let input = u.get("input_tokens").and_then(Value::as_u64);
+    let output = u.get("output_tokens").and_then(Value::as_u64);
+    (input.is_some() || output.is_some()).then_some(StreamChunk::Usage(input, output))
+}
+#[test]
+fn reads_usage() {
+    assert_eq!(
+        counts(&json!({"usage":{"input_tokens":11,"output_tokens":5}})),
+        Some(StreamChunk::Usage(Some(11), Some(5)))
+    );
+}
 fn parse_non_stream(provider_id: &str, value: &Value) -> AppResult<ProviderStream> {
     if value.get("error").is_some_and(|error| !error.is_null()) {
         return Err(http::error_from_value(
@@ -237,6 +252,7 @@ fn parse_non_stream(provider_id: &str, value: &Value) -> AppResult<ProviderStrea
             }
         }
     }
+    chunks.extend(counts(value));
     Ok(ProviderStream::from_chunks(chunks))
 }
 
@@ -327,11 +343,11 @@ fn interpret_event(provider_id: &str, event: &SseEvent) -> AppResult<StreamStep>
             };
             Ok(StreamStep::Chunks(chunk.into_iter().collect()))
         }
-        "message_delta" => {
+        "message_start" | "message_delta" => {
             if value.pointer("/delta/stop_reason").and_then(Value::as_str) == Some("refusal") {
                 Err(blocked_error(provider_id))
             } else {
-                Ok(StreamStep::Chunks(Vec::new()))
+                Ok(StreamStep::Chunks(counts(&value).into_iter().collect()))
             }
         }
         // message_start, content_block_stop, ping, and future events.

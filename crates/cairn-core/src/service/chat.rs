@@ -124,6 +124,7 @@ pub fn heuristic_title(content: &str) -> String {
 
 fn user_message(conversation_id: &str, content: &str, now: &str) -> Message {
     Message {
+        usage: Default::default(),
         attachments: vec![],
         id: new_id(),
         conversation_id: conversation_id.to_string(),
@@ -146,6 +147,7 @@ fn assistant_placeholder(
     now: &str,
 ) -> Message {
     Message {
+        usage: Default::default(),
         attachments: vec![],
         id: new_id(),
         conversation_id: conversation_id.to_string(),
@@ -636,6 +638,7 @@ async fn emit_delta(
     request_id: &str,
     conversation_id: &str,
     message_id: &str,
+    usage: crate::Usage,
     channel: DeltaChannel,
     delta: &str,
 ) {
@@ -648,6 +651,7 @@ async fn emit_delta(
         message_id,
         ChatEventPayload::Delta {
             channel,
+            usage,
             delta: delta.to_string(),
         },
     );
@@ -683,6 +687,7 @@ async fn run_generation(
 
     let mut content = String::new();
     let mut reasoning = String::new();
+    let mut output_chars = 0u64;
     let mut events_open = true;
     let mut last_snapshot = Instant::now();
 
@@ -704,7 +709,13 @@ async fn run_generation(
             };
             match item {
                 None => break,
+                Some(Ok(StreamChunk::Usage(input, output))) => {
+                    assistant.usage.input = input.or(assistant.usage.input);
+                    assistant.usage.output = output.or(assistant.usage.output);
+                }
                 Some(Ok(StreamChunk::Reasoning(delta))) => {
+                    output_chars += delta.chars().count() as u64;
+                    assistant.usage.estimate = output_chars.div_ceil(4);
                     reasoning.push_str(&delta);
                     emit_delta(
                         &tx,
@@ -712,12 +723,15 @@ async fn run_generation(
                         &request_id,
                         &conversation_id,
                         &message_id,
+                        assistant.usage,
                         DeltaChannel::Reasoning,
                         &delta,
                     )
                     .await;
                 }
                 Some(Ok(StreamChunk::Text(delta))) => {
+                    output_chars += delta.chars().count() as u64;
+                    assistant.usage.estimate = output_chars.div_ceil(4);
                     content.push_str(&delta);
                     emit_delta(
                         &tx,
@@ -725,6 +739,7 @@ async fn run_generation(
                         &request_id,
                         &conversation_id,
                         &message_id,
+                        assistant.usage,
                         DeltaChannel::Text,
                         &delta,
                     )
@@ -739,6 +754,7 @@ async fn run_generation(
                         message_id.clone(),
                         content.clone(),
                         reasoning.clone(),
+                        assistant.usage,
                         now_iso(),
                     )
                     .await

@@ -19,7 +19,7 @@ const SUMMARY_SELECT: &str = r#"
 
 const MESSAGE_SELECT: &str = r#"
     SELECT id, conversation_id, role, content, reasoning, status,
-           provider_id, model_id, error_json, created_at, updated_at, attachments
+           provider_id, model_id, error_json, created_at, updated_at, attachments, usage_json
     FROM messages
 "#;
 
@@ -357,12 +357,13 @@ impl Database {
         message_id: String,
         content: String,
         reasoning: String,
+        usage: crate::Usage,
         updated_at: String,
     ) -> AppResult<()> {
         self.run(move |conn| {
             conn.execute(
-                "UPDATE messages SET content = ?1, reasoning = ?2, updated_at = ?3 WHERE id = ?4",
-                params![content, reasoning, updated_at, message_id],
+                "UPDATE messages SET content = ?1, reasoning = ?2, updated_at = ?3, usage_json=?5 WHERE id = ?4",
+                params![content, reasoning, updated_at, message_id,serde_json::to_string(&usage).map_err(|e|AppError::Storage(e.to_string()))?],
             )?;
             Ok(())
         })
@@ -382,7 +383,7 @@ impl Database {
             let changed = conn.execute(
                 "UPDATE messages
                  SET content = ?1, reasoning = ?2, status = ?3, provider_id = ?4,
-                     model_id = ?5, error_json = ?6, updated_at = ?7
+                     model_id = ?5, error_json = ?6, updated_at = ?7, usage_json=?9
                  WHERE id = ?8",
                 params![
                     message.content,
@@ -393,6 +394,8 @@ impl Database {
                     error_json,
                     message.updated_at,
                     message.id,
+                    serde_json::to_string(&message.usage)
+                        .map_err(|e| AppError::Storage(e.to_string()))?,
                 ],
             )?;
             if changed > 0 {
@@ -417,8 +420,8 @@ pub(crate) fn insert_message_row(conn: &Connection, message: &Message) -> AppRes
     conn.execute(
         "INSERT INTO messages (
              id, conversation_id, role, content, reasoning, status,
-             provider_id, model_id, error_json, created_at, updated_at, attachments
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+             provider_id, model_id, error_json, created_at, updated_at, attachments, usage_json
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             message.id,
             message.conversation_id,
@@ -433,6 +436,7 @@ pub(crate) fn insert_message_row(conn: &Connection, message: &Message) -> AppRes
             message.updated_at,
             serde_json::to_string(&message.attachments)
                 .map_err(|e| AppError::Storage(e.to_string()))?,
+            serde_json::to_string(&message.usage).map_err(|e| AppError::Storage(e.to_string()))?,
         ],
     )?;
     Ok(())
@@ -499,6 +503,7 @@ fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         .as_deref()
         .and_then(|raw| serde_json::from_str::<ErrorPayload>(raw).ok());
     Ok(Message {
+        usage: serde_json::from_str(&row.get::<_, String>(12)?).unwrap_or_default(),
         attachments: serde_json::from_str(&row.get::<_, String>(11)?).map_err(|e| {
             rusqlite::Error::FromSqlConversionFailure(11, rusqlite::types::Type::Text, Box::new(e))
         })?,
@@ -536,6 +541,7 @@ mod tests {
     fn message(conversation_id: &str, role: Role, content: &str, status: MessageStatus) -> Message {
         let now = now_iso();
         Message {
+            usage: Default::default(),
             attachments: vec![],
             id: new_id(),
             conversation_id: conversation_id.to_string(),

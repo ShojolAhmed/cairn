@@ -129,7 +129,9 @@ export type Role = "user" | "assistant";
 export type MessageStatus = "complete" | "streaming" | "stopped" | "error" | "interrupted";
 
 export interface Attachment {text?:string|null;name:string;mime:string;data:string}
+export interface Usage {input:number|null;output:number|null;estimate:number}
 export interface Message {
+  usage:Usage;
   attachments:Attachment[];
   id: string;
   conversationId: string;
@@ -203,7 +205,7 @@ interface ChatEventBase {
 
 export type ChatStreamEvent = ChatEventBase &
   (
-    | { type: "delta"; channel: DeltaChannel; delta: string }
+    | { type: "delta"; usage:Usage; channel: DeltaChannel; delta: string }
     | { type: "done"; message: Message; conversation: ConversationSummary }
     | {
         type: "error";

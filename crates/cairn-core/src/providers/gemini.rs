@@ -312,6 +312,21 @@ fn chunk_parts(parts: Parts) -> Vec<StreamChunk> {
     chunks
 }
 
+fn counts(value: &Value) -> Option<StreamChunk> {
+    let u = value
+        .get("usageMetadata")
+        .or_else(|| value.pointer("/message/usage"))?;
+    let input = u.get("promptTokenCount").and_then(Value::as_u64);
+    let output = u.get("candidatesTokenCount").and_then(Value::as_u64);
+    (input.is_some() || output.is_some()).then_some(StreamChunk::Usage(input, output))
+}
+#[test]
+fn reads_usage() {
+    assert_eq!(
+        counts(&json!({"usageMetadata":{"promptTokenCount":11,"candidatesTokenCount":5}})),
+        Some(StreamChunk::Usage(Some(11), Some(5)))
+    );
+}
 fn parse_non_stream(provider_id: &str, value: &Value) -> AppResult<ProviderStream> {
     if value.get("error").is_some_and(|error| !error.is_null()) {
         return Err(http::error_from_value(
@@ -322,12 +337,13 @@ fn parse_non_stream(provider_id: &str, value: &Value) -> AppResult<ProviderStrea
             value,
         ));
     }
-    let chunks = chunk_parts(extract_parts(value));
+    let mut chunks = chunk_parts(extract_parts(value));
     if chunks.is_empty() {
         if let Some(reason) = blocked_reason(value) {
             return Err(blocked_error(provider_id, &reason));
         }
     }
+    chunks.extend(counts(value));
     Ok(ProviderStream::from_chunks(chunks))
 }
 
@@ -365,7 +381,9 @@ fn interpret_event(provider_id: &str, event: &SseEvent) -> AppResult<StreamStep>
     if let Some(reason) = blocked_reason(&value) {
         return Err(blocked_error(provider_id, &reason));
     }
-    Ok(StreamStep::Chunks(chunk_parts(extract_parts(&value))))
+    let mut chunks = chunk_parts(extract_parts(&value));
+    chunks.extend(counts(&value));
+    Ok(StreamStep::Chunks(chunks))
 }
 
 async fn send_chunks(tx: &mpsc::Sender<AppResult<StreamChunk>>, chunks: Vec<StreamChunk>) -> bool {

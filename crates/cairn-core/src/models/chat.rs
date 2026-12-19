@@ -63,6 +63,8 @@ impl MessageStatus {
 #[serde(rename_all = "camelCase")]
 pub struct Message {
     #[serde(default)]
+    pub usage: Usage,
+    #[serde(default)]
     pub attachments: Vec<Attachment>,
     pub id: String,
     pub conversation_id: String,
@@ -167,6 +169,7 @@ pub struct ChatStreamEvent {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ChatEventPayload {
     Delta {
+        usage: Usage,
         channel: DeltaChannel,
         delta: String,
     },
@@ -196,4 +199,12 @@ pub struct Attachment {
     pub name: String,
     pub mime: String,
     pub data: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Usage {
+    pub input: Option<u64>,
+    pub output: Option<u64>,
+    pub estimate: u64,
 }

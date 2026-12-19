@@ -81,6 +81,9 @@ pub fn build_body(request: &ProviderRequest) -> Value {
     };
 
     body.insert("model".into(), json!(request.model));
+    if request.stream && matches!(request.config.id.as_str(), "openai" | "openrouter") {
+        body.insert("stream_options".into(), json!({"include_usage":true}));
+    }
     body.insert("stream".into(), json!(request.stream));
 
     let mut messages: Vec<Value> = Vec::with_capacity(request.messages.len() + 1);
@@ -235,6 +238,21 @@ impl Provider for OpenAiProvider {
     }
 }
 
+fn counts(value: &Value) -> Option<StreamChunk> {
+    let u = value
+        .get("usage")
+        .or_else(|| value.pointer("/message/usage"))?;
+    let input = u.get("prompt_tokens").and_then(Value::as_u64);
+    let output = u.get("completion_tokens").and_then(Value::as_u64);
+    (input.is_some() || output.is_some()).then_some(StreamChunk::Usage(input, output))
+}
+#[test]
+fn reads_usage() {
+    assert_eq!(
+        counts(&json!({"usage":{"prompt_tokens":11,"completion_tokens":5}})),
+        Some(StreamChunk::Usage(Some(11), Some(5)))
+    );
+}
 fn parse_non_stream(provider_id: &str, value: &Value) -> AppResult<ProviderStream> {
     if value.get("error").is_some_and(|error| !error.is_null()) {
         return Err(http::error_from_value(
@@ -265,6 +283,7 @@ fn parse_non_stream(provider_id: &str, value: &Value) -> AppResult<ProviderStrea
     if let Some(text) = content_from(message.get("content")) {
         chunks.push(StreamChunk::Text(text));
     }
+    chunks.extend(counts(value));
     Ok(ProviderStream::from_chunks(chunks))
 }
 
@@ -364,8 +383,7 @@ fn interpret_event(provider_id: &str, event: &SseEvent) -> AppResult<StreamStep>
         .and_then(Value::as_array)
         .and_then(|choices| choices.first())
     else {
-        // Usage-only or metadata-only event.
-        return Ok(StreamStep::Chunks(Vec::new()));
+        return Ok(StreamStep::Chunks(counts(&value).into_iter().collect()));
     };
     let delta = choice.get("delta").unwrap_or(&Value::Null);
     let mut chunks = Vec::new();
@@ -375,6 +393,7 @@ fn interpret_event(provider_id: &str, event: &SseEvent) -> AppResult<StreamStep>
     if let Some(text) = content_from(delta.get("content")) {
         chunks.push(StreamChunk::Text(text));
     }
+    chunks.extend(counts(&value));
     Ok(StreamStep::Chunks(chunks))
 }
 

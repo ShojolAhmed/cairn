@@ -382,6 +382,7 @@ async fn streaming_turn_persists_reasoning_text_and_event_shape() {
             ChatEventPayload::Delta {
                 channel: DeltaChannel::Text,
                 delta,
+                ..
             } => Some(delta.as_str()),
             _ => None,
         })
@@ -520,6 +521,7 @@ async fn stop_cancels_generation_and_keeps_partial_text() {
         if let ChatEventPayload::Delta {
             channel: DeltaChannel::Text,
             delta,
+            ..
         } = &event.payload
         {
             if delta == "Hello" {

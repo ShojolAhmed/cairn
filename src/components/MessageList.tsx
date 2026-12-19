@@ -324,6 +324,11 @@ function AssistantMessage({
         />
       )}
 
+      {(message.usage.output!==null || message.usage.estimate>0) &&
+        <small className="composer__hint" title="Approximate counts use four characters per token. Provider counts replace estimates when available.">
+          {message.usage.input!==null && message.usage.input+" input · "}
+          {message.usage.output??("≈"+message.usage.estimate)} output tokens
+        </small>}
       {!streaming && (
         <div className="message-actions message-actions--assistant">
           {hasContent && <BranchAction message={message} busy={busy}/>}

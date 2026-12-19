@@ -194,6 +194,7 @@ function reduceEvent(state: StreamState, event: ChatStreamEvent): Partial<Stream
         ? { ...target, content: target.content + event.delta }
         : { ...target, reasoning: target.reasoning + event.delta };
     const messages = [...detail.messages];
+    updated.usage=event.usage;
     messages[index] = updated;
     return {
       details: {
