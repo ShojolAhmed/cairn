@@ -13,7 +13,7 @@ const SUMMARY_SELECT: &str = r#"
                WHERE m.conversation_id = c.id
                ORDER BY m.created_at DESC, m.rowid DESC
                LIMIT 1
-           ), '')
+           ), ''), c.override_provider, c.override_model
     FROM conversations c
 "#;
 
@@ -60,6 +60,22 @@ impl Database {
         .await
     }
 
+    pub async fn set_model_override(
+        &self,
+        id: String,
+        choice: Option<(String, String)>,
+    ) -> AppResult<ConversationSummary> {
+        self.run(move |conn| {
+            let (provider, model) = choice.unzip();
+            conn.execute(
+                "UPDATE conversations SET override_provider=?,override_model=? WHERE id=?",
+                params![provider, model, id],
+            )?;
+            fetch_summary(conn, &id)?
+                .ok_or_else(|| AppError::NotFound("Conversation not found.".into()))
+        })
+        .await
+    }
     pub async fn rename_conversation(
         &self,
         id: String,
@@ -406,6 +422,7 @@ fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ConversationSummary> {
         title: row.get(1)?,
         created_at: row.get(2)?,
         updated_at: row.get(3)?,
+        model_override: row.get::<_, Option<String>>(7)?.zip(row.get(8)?),
         pinned: row.get::<_, i64>(4)? != 0,
         message_count: row.get::<_, i64>(5)?.max(0) as u64,
         preview: make_preview(&preview),
@@ -489,6 +506,24 @@ mod tests {
             )
             .await
             .unwrap();
+        assert!(summary.model_override.is_none());
+        for provider in crate::providers::builtin::builtin_providers() {
+            db.save_provider(provider, 0).await.unwrap();
+        }
+        let choice = Some(("openai".to_string(), "test".to_string()));
+        db.set_model_override(cid.clone(), choice.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_summary(cid.clone()).await.unwrap().model_override,
+            choice
+        );
+        assert!(db
+            .set_model_override(cid.clone(), None)
+            .await
+            .unwrap()
+            .model_override
+            .is_none());
         assert_eq!(summary.message_count, 2);
         assert_eq!(summary.preview, "Hi!");
         assert_eq!(db.list_conversations().await.unwrap().len(), 1);

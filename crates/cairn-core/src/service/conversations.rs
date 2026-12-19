@@ -31,6 +31,24 @@ impl AppService {
         self.db.get_conversation(id).await
     }
 
+    pub async fn set_model_override(
+        &self,
+        id: String,
+        choice: Option<(String, String)>,
+    ) -> AppResult<ConversationSummary> {
+        if let Some((provider, model)) = &choice {
+            if !self
+                .db
+                .get_provider(provider.clone())
+                .await?
+                .models
+                .contains(model)
+            {
+                return Err(AppError::Validation("Choose a configured model.".into()));
+            }
+        }
+        self.db.set_model_override(id, choice).await
+    }
     pub async fn rename_conversation(
         &self,
         id: String,

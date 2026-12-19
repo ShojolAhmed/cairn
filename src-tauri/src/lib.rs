@@ -86,6 +86,19 @@ async fn get_conversation(
 }
 
 #[tauri::command]
+async fn set_model_override(
+    state: State<'_, AppState>,
+    id: String,
+    choice: Option<(String, String)>,
+) -> Result<ConversationSummary, ErrorPayload> {
+    state
+        .service
+        .set_model_override(id, choice)
+        .await
+        .map_err(to_ipc)
+}
+
+#[tauri::command]
 async fn rename_conversation(
     state: State<'_, AppState>,
     id: String,
@@ -421,6 +434,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             get_conversation,
+            set_model_override,
             rename_conversation,
             set_conversation_pinned,
             delete_conversation,

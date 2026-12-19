@@ -162,7 +162,13 @@ pub fn normalize_history(messages: Vec<ProviderMessage>) -> Vec<ProviderMessage>
 
 impl AppService {
     /// Send a new user message and begin streaming the assistant reply.
-    pub async fn start_chat(&self, input: StartChatInput) -> AppResult<ChatStreamHandle> {
+    pub async fn start_chat(&self, mut input: StartChatInput) -> AppResult<ChatStreamHandle> {
+        if let Some(id) = input.conversation_id.clone() {
+            if let Some(choice) = self.db.get_summary(id).await?.model_override {
+                (input.provider_id, input.model) = choice;
+            }
+        }
+
         let content = validate_content(&input.content)?;
         let mut request = self
             .prepare_generation(&input.provider_id, &input.model)
@@ -225,7 +231,16 @@ impl AppService {
     }
 
     /// Replace a user message, discard everything after it, and regenerate.
-    pub async fn edit_and_resend(&self, input: EditAndResendInput) -> AppResult<ChatStreamHandle> {
+    pub async fn edit_and_resend(
+        &self,
+        mut input: EditAndResendInput,
+    ) -> AppResult<ChatStreamHandle> {
+        if let Some(id) = Some(input.conversation_id.clone()) {
+            if let Some(choice) = self.db.get_summary(id).await?.model_override {
+                (input.provider_id, input.model) = choice;
+            }
+        }
+
         let content = validate_content(&input.content)?;
         let mut request = self
             .prepare_generation(&input.provider_id, &input.model)
@@ -288,7 +303,13 @@ impl AppService {
 
     /// Replace an assistant message (and anything after it) with a fresh reply
     /// to the same preceding user prompt.
-    pub async fn regenerate(&self, input: RegenerateInput) -> AppResult<ChatStreamHandle> {
+    pub async fn regenerate(&self, mut input: RegenerateInput) -> AppResult<ChatStreamHandle> {
+        if let Some(id) = Some(input.conversation_id.clone()) {
+            if let Some(choice) = self.db.get_summary(id).await?.model_override {
+                (input.provider_id, input.model) = choice;
+            }
+        }
+
         let detail = self
             .db
             .get_conversation(input.conversation_id.clone())

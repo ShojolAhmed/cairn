@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { cx } from "../lib/format";
 import { isProviderReady, providerStatus } from "../lib/providers";
-import { NEW_PROVIDER, resolveSelection, useCairn } from "../store/useCairn";
+import { NEW_PROVIDER, chatChoice, resolveSelection, useCairn } from "../store/useCairn";
 import type { ProviderConfig } from "../types";
 import { ProviderMark } from "./Primitives";
 
@@ -32,7 +32,9 @@ export function ModelPicker() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const selection = resolveSelection(providers, settings);
+  const choice=useCairn(chatChoice);
+  const inChat=useCairn(s=>!!s.activeConversationId);
+  const selection = resolveSelection(providers, choice?{activeProviderId:choice[0],activeModel:choice[1]}:settings);
   const readyProviders = useMemo(
     () => providers.filter((provider) => isProviderReady(provider) && provider.models.length > 0),
     [providers],
@@ -144,7 +146,7 @@ export function ModelPicker() {
       {open && (
         <div className="model-menu" role="dialog" aria-label="Choose a model">
           <div className="model-menu__head">
-            <span className="model-menu__title">Choose a model</span>
+            <span className="model-menu__title">{inChat?"Model for this chat":"Default model"}</span>
             <span className="model-menu__count">
               {readyProviders.length} connected
             </span>
@@ -231,6 +233,7 @@ export function ModelPicker() {
           </div>
 
           <div className="model-menu__footer">
+            {choice && <button className="model-menu__foot-btn" onClick={()=>choose("","")}>Use default</button>}
             <button
               type="button"
               className="model-menu__foot-btn"

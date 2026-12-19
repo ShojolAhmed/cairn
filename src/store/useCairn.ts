@@ -388,6 +388,13 @@ interface CairnState {
 const initialCollapsed = readStoredBool(SIDEBAR_COLLAPSED_KEY, false);
 const initialWidth = readStoredNumber(SIDEBAR_WIDTH_KEY, 288, 236, 400);
 
+export function chatChoice(state:CairnState){
+ return state.conversations.find(c=>c.id===state.activeConversationId)?.modelOverride;
+}
+export function chatSelection(state:CairnState){
+ const choice=chatChoice(state);
+ return resolveSelection(state.providers,choice?{activeProviderId:choice[0],activeModel:choice[1]}:state.settings);
+}
 function noProviderToast(state: CairnState) {
   const focusId = state.settings.activeProviderId;
   state.pushToast({
@@ -588,7 +595,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     if (conversationId && state.activeStreams[conversationId]) return;
     if (conversationId && state.loadingConversationId === conversationId) return;
 
-    const selection = resolveSelection(state.providers, state.settings);
+    const selection = chatSelection(state);
     if (!selection) {
       noProviderToast(state);
       return;
@@ -660,7 +667,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     const text = content.trim();
     if (!conversationId || !text || state.starting) return false;
     if (state.activeStreams[conversationId]) return false;
-    const selection = resolveSelection(state.providers, state.settings);
+    const selection = chatSelection(state);
     if (!selection) {
       noProviderToast(state);
       return false;
@@ -718,7 +725,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     if (!detail || !detail.messages.some((message) => message.id === assistantMessageId)) {
       return false;
     }
-    const selection = resolveSelection(state.providers, state.settings);
+    const selection = chatSelection(state);
     if (!selection) {
       noProviderToast(state);
       return false;
@@ -917,7 +924,12 @@ export const useCairn = create<CairnState>((set, get) => ({
   },
 
   selectModel: async (providerId, model) => {
-    await get().updateSettings({ activeProviderId: providerId, activeModel: model });
+    const id=get().activeConversationId;
+ if(!id) return get().updateSettings({ activeProviderId: providerId, activeModel: model }).then(()=>undefined);
+ try{
+ const summary=await api.setModelOverride(id,providerId?[providerId,model]:null);
+ set(state=>({conversations:upsertConversation(state.conversations,summary),details:state.details[id]?{...state.details,[id]:{...state.details[id],conversation:summary}}:state.details}));
+ }catch(error){get().pushToast({tone:"error",title:"Could not change model",message:toErrorPayload(error).message})}
   },
 
   saveProvider: async (draft) => {

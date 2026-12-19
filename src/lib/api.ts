@@ -21,6 +21,7 @@ export const api = {
   bootstrap: () => invoke<BootstrapPayload>("bootstrap"),
 
   getConversation: (id: string) => invoke<ConversationDetail>("get_conversation", { id }),
+  setModelOverride: (id:string,choice:[string,string]|null)=>invoke<ConversationSummary>("set_model_override",{id,choice}),
   renameConversation: (id: string, title: string) =>
     invoke<ConversationSummary>("rename_conversation", { id, title }),
   setConversationPinned: (id: string, pinned: boolean) =>
