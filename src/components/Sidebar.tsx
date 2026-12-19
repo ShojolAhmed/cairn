@@ -22,6 +22,7 @@ import {
   shortcutLabel,
 } from "../lib/format";
 import { isProviderReady } from "../lib/providers";
+import { api } from "../lib/api";
 import { useCairn } from "../store/useCairn";
 import type { ConversationSummary } from "../types";
 import { CairnMark } from "./Brand";
@@ -75,15 +76,20 @@ export function Sidebar() {
   const tags=Array.from(new Set(conversations.flatMap(c=>c.tags.split(",")).filter(Boolean))).sort();
   const archived=conversations.filter(c=>c.archived);
   const requestConfirm=useCairn(s=>s.requestConfirm);
+  const [hits,setHits]=useState<Set<string>|null>(null);
+  const [searchError,setSearchError]=useState(false);
+  useEffect(()=>{
+    let live=true;
+    setSearchError(false);
+    setHits(null);
+    if(!searchQuery.trim()) return;
+    const timer=setTimeout(()=>void api.searchHistory(searchQuery).then(ids=>{
+      if(live) setHits(new Set(ids));
+    }).catch(()=>{if(live) setSearchError(true)}),180);
+    return ()=>{live=false;clearTimeout(timer)};
+  },[searchQuery,conversations]);
   const groups = useMemo<Group[]>(() => {
-    const query = searchQuery.trim().toLowerCase();
-    const filtered = query
-      ? conversations.filter(
-          (item) =>
-            item.title.toLowerCase().includes(query) ||
-            item.preview.toLowerCase().includes(query),
-        )
-      : conversations;
+    const filtered=searchQuery.trim()?conversations.filter(c=>hits?.has(c.id)):conversations;
     const buckets = new Map<HistoryGroup, ConversationSummary[]>();
     for (const item of filtered) {
       if(item.archived!==(filter==="archive") || (filter.startsWith("#")&&!item.tags.split(",").includes(filter.slice(1)))) continue;
@@ -96,7 +102,7 @@ export function Sidebar() {
       const items = buckets.get(label);
       return items && items.length > 0 ? [{ label, items }] : [];
     });
-  }, [conversations, searchQuery,filter]);
+  }, [conversations, searchQuery,filter,hits]);
 
   const readyCount = providers.filter(isProviderReady).length;
   const searching = searchQuery.trim().length > 0;
@@ -237,7 +243,7 @@ export function Sidebar() {
           <nav className="history" aria-label="Conversation history">
             {groups.length === 0 ? (
               <div className="history__empty">
-                {filter && !searching ? <p>No conversations in this view.</p> : searching ? (
+                {searchError?<p role="alert">Could not search. Try a shorter query.</p>:searching&&!hits?<p>Searching…</p>:filter && !searching ? <p>No conversations in this view.</p> : searching ? (
                   <>
                     <p className="history__empty-title">No conversations match “{searchQuery.trim()}”</p>
                     <button type="button" className="link-btn" onClick={() => setSearchQuery("")}>

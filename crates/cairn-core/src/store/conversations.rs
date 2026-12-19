@@ -95,6 +95,22 @@ impl Database {
         })
         .await
     }
+    pub async fn search_history(&self, query: String) -> AppResult<Vec<String>> {
+        let terms = query
+            .split_whitespace()
+            .take(12)
+            .map(|s| format!("\"{}\"*", s.replace('"', "\"\"")))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        if terms.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.run(move|conn|{
+ let mut stmt=conn.prepare("SELECT DISTINCT conversation_id FROM history_fts WHERE history_fts MATCH ?1 LIMIT 500")?;
+ let hits=stmt.query_map([terms],|r|r.get(0))?.collect::<Result<Vec<_>,_>>()?;
+ Ok(hits)
+ }).await
+    }
     pub async fn organize(
         &self,
         id: String,
@@ -568,6 +584,10 @@ mod tests {
             .unwrap()
             .model_override
             .is_none());
+        assert_eq!(
+            db.search_history("Hi".into()).await.unwrap(),
+            vec![cid.clone()]
+        );
         assert_eq!(summary.message_count, 2);
         assert_eq!(summary.preview, "Hi!");
         assert_eq!(db.list_conversations().await.unwrap().len(), 1);
@@ -643,6 +663,14 @@ mod tests {
             .organize(cid.clone(), "Work".into(), "design,research".into(), true)
             .await
             .unwrap();
+        assert_eq!(
+            db.search_history("resear".into()).await.unwrap(),
+            vec![cid.clone()]
+        );
+        assert_eq!(
+            db.search_history("Work".into()).await.unwrap(),
+            vec![cid.clone()]
+        );
         assert!(saved.archived);
         assert_eq!(saved.tags, "design,research");
         let before = db.get_conversation(cid.clone()).await.unwrap();

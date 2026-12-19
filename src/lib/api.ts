@@ -24,6 +24,7 @@ export const api = {
   branch: (source:string,anchor:string)=>invoke<ConversationSummary>("branch_conversation",{source,anchor}),
   setModelOverride: (id:string,choice:[string,string]|null)=>invoke<ConversationSummary>("set_model_override",{id,choice}),
   previewFile:(file:import("../types").Attachment)=>invoke<import("../types").Attachment>("preview_file",{file}),
+  searchHistory:(query:string)=>invoke<string[]>("search_history",{query}),
   organize:(id:string,title:string,tags:string,archived:boolean)=>invoke<ConversationSummary>("organize",{id,title,tags,archived}),
   renameConversation: (id: string, title: string) =>
     invoke<ConversationSummary>("rename_conversation", { id, title }),

@@ -131,6 +131,14 @@ async fn preview_file(
 }
 
 #[tauri::command]
+async fn search_history(
+    state: State<'_, AppState>,
+    query: String,
+) -> Result<Vec<String>, ErrorPayload> {
+    state.service.search_history(query).await.map_err(to_ipc)
+}
+
+#[tauri::command]
 async fn rename_conversation(
     state: State<'_, AppState>,
     id: String,
@@ -470,6 +478,7 @@ pub fn run() {
             branch_conversation,
             organize,
             preview_file,
+            search_history,
             rename_conversation,
             set_conversation_pinned,
             delete_conversation,

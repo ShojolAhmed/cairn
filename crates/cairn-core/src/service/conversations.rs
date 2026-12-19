@@ -58,6 +58,12 @@ impl AppService {
             .pop()
             .ok_or_else(|| AppError::Validation("Missing file.".into()))
     }
+    pub async fn search_history(&self, query: String) -> AppResult<Vec<String>> {
+        if query.len() > 1024 {
+            return Err(AppError::Validation("Shorten your search.".into()));
+        }
+        self.db.search_history(query).await
+    }
     pub async fn organize(
         &self,
         id: String,
