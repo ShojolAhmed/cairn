@@ -108,6 +108,21 @@ async fn branch_conversation(
 }
 
 #[tauri::command]
+async fn organize(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    tags: String,
+    archived: bool,
+) -> Result<ConversationSummary, ErrorPayload> {
+    state
+        .service
+        .organize(id, title, tags, archived)
+        .await
+        .map_err(to_ipc)
+}
+
+#[tauri::command]
 async fn rename_conversation(
     state: State<'_, AppState>,
     id: String,
@@ -445,6 +460,7 @@ pub fn run() {
             get_conversation,
             set_model_override,
             branch_conversation,
+            organize,
             rename_conversation,
             set_conversation_pinned,
             delete_conversation,

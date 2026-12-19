@@ -13,7 +13,7 @@ const SUMMARY_SELECT: &str = r#"
                WHERE m.conversation_id = c.id
                ORDER BY m.created_at DESC, m.rowid DESC
                LIMIT 1
-           ), ''), c.override_provider, c.override_model
+           ), ''), c.override_provider, c.override_model,c.archived,c.tags
     FROM conversations c
 "#;
 
@@ -89,6 +89,23 @@ impl Database {
             conn.execute(
                 "UPDATE conversations SET override_provider=?,override_model=? WHERE id=?",
                 params![provider, model, id],
+            )?;
+            fetch_summary(conn, &id)?
+                .ok_or_else(|| AppError::NotFound("Conversation not found.".into()))
+        })
+        .await
+    }
+    pub async fn organize(
+        &self,
+        id: String,
+        title: String,
+        tags: String,
+        archived: bool,
+    ) -> AppResult<ConversationSummary> {
+        self.run(move |conn| {
+            conn.execute(
+                "UPDATE conversations SET title=?,tags=?,archived=? WHERE id=?",
+                params![title, tags, archived, id],
             )?;
             fetch_summary(conn, &id)?
                 .ok_or_else(|| AppError::NotFound("Conversation not found.".into()))
@@ -442,6 +459,8 @@ fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ConversationSummary> {
         created_at: row.get(2)?,
         updated_at: row.get(3)?,
         model_override: row.get::<_, Option<String>>(7)?.zip(row.get(8)?),
+        archived: row.get(9)?,
+        tags: row.get(10)?,
         pinned: row.get::<_, i64>(4)? != 0,
         message_count: row.get::<_, i64>(5)?.max(0) as u64,
         preview: make_preview(&preview),
@@ -614,6 +633,12 @@ mod tests {
         assert_eq!(detail.conversation.preview, "A complete answer.");
 
         // Pinning and renaming.
+        let saved = db
+            .organize(cid.clone(), "Work".into(), "design,research".into(), true)
+            .await
+            .unwrap();
+        assert!(saved.archived);
+        assert_eq!(saved.tags, "design,research");
         let before = db.get_conversation(cid.clone()).await.unwrap();
         let fork = db
             .branch(cid.clone(), before.messages[0].id.clone())

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useState,
   useMemo,
   useRef,
   type CSSProperties,
@@ -70,6 +71,10 @@ export function Sidebar() {
     return () => window.clearTimeout(timer);
   }, [searchFocusTick]);
 
+  const [filter,setFilter]=useState("");
+  const tags=Array.from(new Set(conversations.flatMap(c=>c.tags.split(",")).filter(Boolean))).sort();
+  const archived=conversations.filter(c=>c.archived);
+  const requestConfirm=useCairn(s=>s.requestConfirm);
   const groups = useMemo<Group[]>(() => {
     const query = searchQuery.trim().toLowerCase();
     const filtered = query
@@ -81,6 +86,7 @@ export function Sidebar() {
       : conversations;
     const buckets = new Map<HistoryGroup, ConversationSummary[]>();
     for (const item of filtered) {
+      if(item.archived!==(filter==="archive") || (filter.startsWith("#")&&!item.tags.split(",").includes(filter.slice(1)))) continue;
       const group = item.pinned ? "Pinned" : historyGroup(item.updatedAt);
       const bucket = buckets.get(group);
       if (bucket) bucket.push(item);
@@ -90,7 +96,7 @@ export function Sidebar() {
       const items = buckets.get(label);
       return items && items.length > 0 ? [{ label, items }] : [];
     });
-  }, [conversations, searchQuery]);
+  }, [conversations, searchQuery,filter]);
 
   const readyCount = providers.filter(isProviderReady).length;
   const searching = searchQuery.trim().length > 0;
@@ -217,10 +223,21 @@ export function Sidebar() {
             </div>
           </div>
 
+          <div style={{display:"flex",gap:4,padding:"4px 12px"}}>
+            <select className="text-input" style={{minWidth:0}} aria-label="History filter" value={filter} onChange={e=>setFilter(e.target.value)}>
+              <option value="">Conversations</option>
+              <option value="archive">Archive ({archived.length})</option>
+              {tags.map(tag=><option key={tag} value={"#"+tag}>#{tag}</option>)}
+            </select>
+            {filter==="archive" && archived.length>0 && <button className="btn btn--secondary" onClick={()=>requestConfirm({
+              title:"Empty archive?",body:"Permanently delete all "+archived.length+" archived conversations, including hidden search results?",tone:"danger",confirmLabel:"Delete all archived",
+              onConfirm:async()=>{for(const item of archived) await useCairn.getState().deleteConversation(item.id)}
+            })}>Empty</button>}
+          </div>
           <nav className="history" aria-label="Conversation history">
             {groups.length === 0 ? (
               <div className="history__empty">
-                {searching ? (
+                {filter && !searching ? <p>No conversations in this view.</p> : searching ? (
                   <>
                     <p className="history__empty-title">No conversations match “{searchQuery.trim()}”</p>
                     <button type="button" className="link-btn" onClick={() => setSearchQuery("")}>

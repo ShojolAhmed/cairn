@@ -17,6 +17,7 @@ use crate::error::{AppError, AppResult};
 const MIGRATIONS: &[(u32, &str)] = &[
     (1, include_str!("../../migrations/0001_init.sql")),
     (2, include_str!("../../migrations/0002_model.sql")),
+    (3, include_str!("../../migrations/0003_organization.sql")),
 ];
 
 #[derive(Clone)]

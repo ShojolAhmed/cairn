@@ -23,6 +23,7 @@ export const api = {
   getConversation: (id: string) => invoke<ConversationDetail>("get_conversation", { id }),
   branch: (source:string,anchor:string)=>invoke<ConversationSummary>("branch_conversation",{source,anchor}),
   setModelOverride: (id:string,choice:[string,string]|null)=>invoke<ConversationSummary>("set_model_override",{id,choice}),
+  organize:(id:string,title:string,tags:string,archived:boolean)=>invoke<ConversationSummary>("organize",{id,title,tags,archived}),
   renameConversation: (id: string, title: string) =>
     invoke<ConversationSummary>("rename_conversation", { id, title }),
   setConversationPinned: (id: string, pinned: boolean) =>

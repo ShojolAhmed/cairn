@@ -52,6 +52,28 @@ impl AppService {
         }
         self.db.set_model_override(id, choice).await
     }
+    pub async fn organize(
+        &self,
+        id: String,
+        title: String,
+        tags: String,
+        archived: bool,
+    ) -> AppResult<ConversationSummary> {
+        if tags.chars().count() > 240 {
+            return Err(AppError::Validation(
+                "Keep tags within 240 characters.".into(),
+            ));
+        }
+        let mut unique = Vec::new();
+        for tag in tags.split(',').map(str::trim) {
+            if !tag.is_empty() && !unique.contains(&tag) {
+                unique.push(tag);
+            }
+        }
+        self.db
+            .organize(id, validate_title(&title)?, unique.join(","), archived)
+            .await
+    }
     pub async fn rename_conversation(
         &self,
         id: String,

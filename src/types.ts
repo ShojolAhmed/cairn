@@ -147,6 +147,8 @@ export interface ConversationSummary {
   createdAt: string;
   updatedAt: string;
   modelOverride: [string,string] | null;
+  archived:boolean;
+  tags:string;
   pinned: boolean;
   messageCount: number;
   preview: string;

@@ -83,6 +83,8 @@ pub struct ConversationSummary {
     pub created_at: String,
     pub updated_at: String,
     pub model_override: Option<(String, String)>,
+    pub archived: bool,
+    pub tags: String,
     pub pinned: bool,
     pub message_count: u64,
     /// Short plain-text preview of the newest message, if any.

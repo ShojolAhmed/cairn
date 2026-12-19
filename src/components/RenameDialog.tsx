@@ -10,12 +10,15 @@ export function RenameDialog() {
   const renameConversation = useCairn((state) => state.renameConversation);
 
   const target = conversations.find((item) => item.id === renameTargetId);
+  const [tags,setTags]=useState("");
+  const [archived,setArchived]=useState(false);
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (renameTargetId && target) {
+      setTags(target.tags);setArchived(target.archived);
       setTitle(target.title);
       setError(null);
       setSaving(false);
@@ -42,13 +45,13 @@ export function RenameDialog() {
       setError("Keep titles under 120 characters.");
       return;
     }
-    if (cleaned === target.title) {
+    if (cleaned === target.title && tags===target.tags && archived===target.archived) {
       closeRename();
       return;
     }
     setSaving(true);
     setError(null);
-    const ok = await renameConversation(target.id, cleaned);
+    const ok = await renameConversation(target.id, cleaned,tags,archived);
     setSaving(false);
     if (!ok) setError("Cairn couldn’t rename that conversation. Check the log for details.");
   };
@@ -64,7 +67,7 @@ export function RenameDialog() {
     >
       <form onSubmit={(event) => void submit(event)}>
         <h2 id="rename-title" className="dialog-title">
-          Rename conversation
+          Organize conversation
         </h2>
         <p className="dialog-copy">A short, recognizable title makes it easier to find later.</p>
         <label className="field-label" htmlFor="rename-input">
@@ -83,6 +86,9 @@ export function RenameDialog() {
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "rename-error" : undefined}
         />
+        <label className="field-label" htmlFor="tags">Tags, separated by commas</label>
+        <input id="tags" className="text-input" maxLength={240} value={tags} onChange={e=>setTags(e.target.value)}/>
+        <label className="field-label"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/> Archived</label>
         {error && (
           <p id="rename-error" className="field-error" role="alert">
             {error}
@@ -94,7 +100,7 @@ export function RenameDialog() {
           </button>
           <button type="submit" className="btn btn--primary" disabled={saving || !title.trim()}>
             {saving && <Spinner size={14} />}
-            Save title
+            Save changes
           </button>
         </div>
       </form>

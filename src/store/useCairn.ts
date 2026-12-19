@@ -343,7 +343,7 @@ interface CairnState {
   stopGeneration: () => Promise<void>;
   editAndResend: (messageId: string, content: string) => Promise<boolean>;
   regenerateMessage: (assistantMessageId: string) => Promise<boolean>;
-  renameConversation: (id: string, title: string) => Promise<boolean>;
+  renameConversation: (id: string, title: string,tags:string,archived:boolean) => Promise<boolean>;
   togglePinned: (id: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
   clearAllConversations: () => Promise<void>;
@@ -773,9 +773,9 @@ export const useCairn = create<CairnState>((set, get) => ({
     }
   },
 
-  renameConversation: async (id, title) => {
+  renameConversation: async (id, title,tags,archived) => {
     try {
-      const summary = await api.renameConversation(id, title);
+      const summary = await api.organize(id,title,tags,archived);
       set((state) => ({
         conversations: upsertConversation(state.conversations, summary),
         details: state.details[id]
