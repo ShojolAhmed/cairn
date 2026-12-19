@@ -3,6 +3,33 @@
 Phase 1 is complete. The phases below are directional, not commitments; each
 one builds on `cairn-core` so new capabilities work across every transport.
 
+## Architectural guardrails
+
+These extend the decisions in [DECISIONS.md](DECISIONS.md) and
+[ARCHITECTURE.md](ARCHITECTURE.md) and apply to every phase:
+
+- Domain logic and state stay in `cairn-core` (`AppService` plus focused
+  service modules). Tauri commands and the future Axum handlers stay thin:
+  validate input, call core, map `AppError` to `ErrorPayload`, and forward
+  events.
+- New streaming and approval flows use transport-neutral core types so desktop
+  IPC and the Web UI's SSE stream behave identically. Long-running work (tools,
+  indexing, generation, automation) is cancellable and bounded, and database
+  work stays behind the existing async wrappers.
+- Schema changes are additive SQLite migrations. Attachments, extracted text,
+  indexes, and generated files live in the app data directory with metadata in
+  SQLite; provider, embedding, and MCP credentials stay in the OS vault.
+- Tools never run in the webview. Filesystem, terminal, script, and MCP
+  execution lives in Rust behind explicit per-tool permissions, scoped roots,
+  approval prompts, timeouts, output limits, and redacted logs.
+- Provider wire differences stay inside adapters. Attachments, tool calls, and
+  tool results join the normalised provider request/stream types without
+  leaking vendor formats into core or the UI.
+- Phase dependencies: Phase 2 extraction and full-text search feed project
+  collections and RAG; Phase 3's tool registry and permission checks are reused
+  by MCP, projects, automation, and remote clients; Phase 4's remote permission
+  model must cover the tools and projects added in later phases.
+
 ## Phase 1 — Foundation (shipped)
 
 - Desktop shell with custom chrome, themes, responsive sidebar, hotkeys
@@ -19,34 +46,88 @@ one builds on `cairn-core` so new capabilities work across every transport.
 
 - Message attachments (images and documents) with provider-specific encoding
   and size limits
+- Document extraction for attached files (such as PDF, Office documents, plain
+  text, and Markdown) with clear handling for unsupported, scanned, or
+  encrypted files; extracted text is stored for preview, search, and later
+  retrieval
 - Per-conversation model/provider overrides and conversation branching
+- Conversation management: archive, folders or tags, and bulk cleanup alongside
+  pin, rename, and delete
 - Conversation export (Markdown/JSON) and import
+- Full-text search across message bodies and conversation metadata (SQLite
+  FTS5)
 - Prompt library and reusable system-prompt presets
-- Full-text search across message bodies (SQLite FTS5)
 - Incremental token/usage accounting surfaced per message
 
-## Phase 3 — Tools & memory (planned)
+## Phase 3 — Tools & integrations (planned)
 
-- Local tool calling framework with explicit per-tool permissions and an
-  approval UI before any side effect
-- Optional retrieval over user-selected local folders with a local embedding
-  provider and transparent citations
-- Scheduled or templated prompts
+- Local tool-calling framework with explicit per-tool permissions and approval
+  UI before any side effect
+- Practical filesystem tools within user-approved roots: list, read, search,
+  and optional gated write/edit, with path-traversal protection and clear
+  capability scopes
+- Directory searching across approved folders (filename and content search
+  with ignore rules, bounded results, and path filters)
+- Terminal execution with explicit working directory, environment, streaming
+  output, cancellation, timeouts, and approval for commands
+- Script execution for workspace/user scripts (for example Node, Python, or
+  shell scripts) with captured stdout/stderr/exit status, cancellation, and the
+  same approval and permission boundaries
+- MCP client integration for stdio and HTTP MCP servers: discover tools,
+  resources, and prompts, expose tools through the same registry and approval
+  layer, manage server lifecycle and timeouts, and keep MCP credentials in the
+  OS vault
 - Plugin/adapter API for community provider formats
 
 ## Phase 4 — Local-network Web UI (planned)
 
-- Axum HTTP + SSE server exposing the same `AppService` and `ChatStreamEvent`
-  stream
-- Pairing flow, local-only binding by default, optional TLS for LAN access
+- Axum HTTP + SSE server exposing the same `AppService` and
+  `ChatStreamEvent` stream, plus transport-neutral tool/approval events as
+  those land
+- Pairing flow and session authentication, local-only binding by default, and
+  optional TLS for LAN access
 - Shared conversation history between desktop and browser clients with
   conflict-safe stream ownership
-- Fine-grained permission model for remote clients
+- Fine-grained permission model for remote clients, covering conversations,
+  projects, tools, and settings, with explicit revocation
+
+## Phase 5 — Projects & knowledge management (planned)
+
+- Project workspaces grouping conversations, instructions, files/folders, and
+  defaults (provider/model and system prompt)
+- Project-specific context injected into chats: project instructions, selected
+  files/folders, and notes, with visibility into what context was included
+- Document collections per project: add or sync files/folders, track extraction
+  and indexing status, re-index or remove sources, and keep links to originals
+- Optional retrieval (RAG) over user-selected local folders and project
+  document collections with a local embedding provider and transparent
+  citations back to source files
+- Project-aware search across conversations, attachments, and knowledge
+  collections, building on Phase 2 extraction/FTS5 and Phase 3 file tools
+- Project-scoped tool permissions, approved roots, and optional default MCP
+  servers
+
+## Phase 6 — Document generation, agentic workflows & automation (future)
+
+- Document generation for PDF, DOCX, PPTX, and XLSX from structured chat
+  output and reusable templates, with preview and save into an approved
+  workspace location
+- Agentic workflows over Phase 3 tools and Phase 5 project knowledge:
+  multi-step plans with visible steps, approval pauses before side effects,
+  cancellation/resume, and step or budget limits
+- Reusable workflow definitions binding prompts, models, project context, and
+  allowed tools
+- Automation with scheduled or templated prompts and workflow runs, including
+  permission checks, run history, failure reporting, and approval rules for any
+  side effects
 
 ## Ongoing
 
 - Provider catalog updates (new models and presets) as vendors ship them
-- Additional protocol adapters driven by demand (for example native
-  OpenAI Responses API)
+- Additional protocol adapters driven by demand (for example native OpenAI
+  Responses API)
 - Automated UI and end-to-end tests on Windows, macOS, and Linux
 - Signed installers and auto-update channel
+- Security and permission regression tests for tools, MCP servers, projects,
+  and remote access
+- Performance checks for long conversations, indexing, and large projects
