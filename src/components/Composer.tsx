@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowUp, Square, Paperclip } from "lucide-react";
 import { api } from "../lib/api";
 import { modKeyLabel } from "../lib/format";
@@ -19,24 +14,44 @@ interface ComposerProps {
 export function Composer({ onOwnMessage }: ComposerProps) {
   const activeConversationId = useCairn((state) => state.activeConversationId);
   const draftKey = activeConversationId ?? NEW_KEY;
-  const files=useCairn(s=>s.files[draftKey]);
-  const [reading,setReading]=useState(false);
-  const picker=useRef<HTMLInputElement>(null);
-  async function attach(file:File){
+  const files = useCairn((s) => s.files[draftKey]);
+  const [reading, setReading] = useState(false);
+  const job = useRef<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  async function attach(file: File) {
+    const id = crypto.randomUUID();
+    job.current = id;
     setReading(true);
-    try{
-      if((files?.length??0)>=4 || file.size>10000000)
+    try {
+      if ((files?.length ?? 0) >= 4 || file.size > 10000000)
         throw Error("Choose up to four files, each under 10 MB.");
-      const data=await new Promise<string>((resolve,reject)=>{
-        const reader=new FileReader();
-        reader.onload=()=>resolve(String(reader.result).split(",")[1]);
-        reader.onerror=()=>reject(Error("Cannot read file."));
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(Error("Cannot read file."));
         reader.readAsDataURL(file);
       });
-      const prepared=await api.previewFile({name:file.name,mime:file.type,data});
-      useCairn.setState(s=>({files:{...s.files,[draftKey]:[...(s.files[draftKey]??[]),prepared]}}));
-    }catch(error){useCairn.getState().pushToast({tone:"error",title:"Could not attach",message:(error as Error).message??String(error)})}
-    finally{setReading(false)}
+      if (job.current !== id) return;
+      if (data.length + (files ?? []).reduce((n, f) => n + f.data.length, 0) > 16000000)
+        throw Error("Keep combined files within 12 MB.");
+      const prepared = await api.previewFile(id, { name: file.name, mime: file.type, data });
+      if (job.current !== id) return;
+      useCairn.setState((s) => ({
+        files: { ...s.files, [draftKey]: [...(s.files[draftKey] ?? []), prepared] },
+      }));
+    } catch (error) {
+      if (job.current !== id) return;
+      useCairn.getState().pushToast({
+        tone: "error",
+        title: "Could not attach",
+        message: (error as Error).message ?? String(error),
+      });
+    } finally {
+      if (job.current === id) {
+        job.current = null;
+        setReading(false);
+      }
+    }
   }
   const draft = useCairn((state) => state.drafts[draftKey] ?? "");
   const loadingConversationId = useCairn((state) => state.loadingConversationId);
@@ -57,7 +72,12 @@ export function Composer({ onOwnMessage }: ComposerProps) {
   const isStreaming = Boolean(activeStream);
   const isLoadingConversation =
     activeConversationId !== null && loadingConversationId === activeConversationId;
-  const canSend = !reading && (draft.trim().length > 0 || !!files?.length) && !isStreaming && !starting && !isLoadingConversation;
+  const canSend =
+    !reading &&
+    (draft.trim().length > 0 || !!files?.length) &&
+    !isStreaming &&
+    !starting &&
+    !isLoadingConversation;
 
   useEffect(() => {
     if (!isStreaming) setStopping(false);
@@ -123,16 +143,54 @@ export function Composer({ onOwnMessage }: ComposerProps) {
   return (
     <div className="composer">
       <div className="composer__box">
-        <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp,.docx,.pdf,.txt,.md,.markdown" onChange={e=>{
-          const file=e.target.files?.[0]; e.target.value=""; if(file) void attach(file);
-        }}/>
-        {!!files?.length && <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{files.map((f,i)=>
-          <div key={i} style={{maxWidth:"100%"}}>
-          {f.text && <details><summary>{f.name}</summary><pre style={{maxHeight:140,overflow:"auto",whiteSpace:"pre-wrap"}}>{f.text}</pre></details>}
-          <button className="btn btn--secondary" title={"Remove "+f.name} disabled={starting||reading}
-            onClick={()=>useCairn.setState(s=>({files:{...s.files,[draftKey]:files.filter((_,j)=>i!==j)}}))}>
-            {!f.text && <img width={36} height={36} style={{objectFit:"cover"}} src={"data:"+f.mime+";base64,"+f.data} alt={f.name}/>} ×
-          </button></div>)}</div>}
+        <input
+          hidden
+          ref={picker}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,.docx,.pdf,.txt,.md,.markdown"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void attach(file);
+          }}
+        />
+        {!!files?.length && (
+          <div className="attachment-list">
+            {files.map((f, i) => (
+              <div key={i} style={{ maxWidth: "100%" }}>
+                {f.text && (
+                  <details>
+                    <summary>{f.name}</summary>
+                    <pre style={{ maxHeight: 140, overflow: "auto", whiteSpace: "pre-wrap" }}>
+                      {f.text}
+                    </pre>
+                  </details>
+                )}
+                <button
+                  className="btn btn--secondary"
+                  title={"Remove " + f.name}
+                  disabled={starting || reading}
+                  onClick={() =>
+                    useCairn.setState((s) => ({
+                      files: { ...s.files, [draftKey]: files.filter((_, j) => i !== j) },
+                    }))
+                  }
+                >
+                  {!f.text && (
+                    <img
+                      width={36}
+                      height={36}
+                      style={{ objectFit: "cover" }}
+                      src={"data:" + f.mime + ";base64," + f.data}
+                      alt={f.name}
+                    />
+                  )}{" "}
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           className="composer__input"
@@ -149,8 +207,23 @@ export function Composer({ onOwnMessage }: ComposerProps) {
         <div className="composer__footer">
           <ModelPicker />
           <div className="composer__controls">
-            <PromptLibrary draft={draft}/>
-            <button type="button" className="icon-btn icon-btn--ghost" title="Attach image or document" aria-label="Attach image or document" disabled={reading||starting} onClick={()=>picker.current?.click()}>{reading?<Spinner size={15}/>:<Paperclip size={16}/>}</button>
+            <PromptLibrary draft={draft} />
+            <button
+              type="button"
+              className="icon-btn icon-btn--ghost"
+              title={reading ? "Cancel preview" : "Attach image or document"}
+              aria-label={reading ? "Cancel preview" : "Attach image or document"}
+              disabled={starting}
+              onClick={() => {
+                if (job.current) {
+                  void api.cancelPreview(job.current).catch(() => undefined);
+                  job.current = null;
+                  setReading(false);
+                } else picker.current?.click();
+              }}
+            >
+              {reading ? <Spinner size={15} /> : <Paperclip size={16} />}
+            </button>
             {!isStreaming && (
               <span className="composer__hint" title={hintTitle}>
                 {sendShortcut === "enter" ? (
@@ -192,9 +265,7 @@ export function Composer({ onOwnMessage }: ComposerProps) {
           </div>
         </div>
       </div>
-      <p className="composer__disclaimer">
-        Cairn can make mistakes. Check important information.
-      </p>
+      <p className="composer__disclaimer">Cairn can make mistakes. Check important information.</p>
     </div>
   );
 }

@@ -219,6 +219,11 @@ async fn handle_connection(mut socket: TcpStream) -> std::io::Result<()> {
             &json!({"choices":[{"delta":{"content":" from Cairn."}}]}).to_string(),
         )
         .await?;
+        send_sse(
+            &mut socket,
+            r#"{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":5}}"#,
+        )
+        .await?;
         send_sse(&mut socket, "[DONE]").await?;
         return Ok(());
     }
@@ -410,6 +415,12 @@ async fn streaming_turn_persists_reasoning_text_and_event_shape() {
     assert_eq!(detail.messages.len(), 2);
     assert_eq!(detail.messages[0].role, Role::User);
     assert_eq!(detail.messages[1].status, MessageStatus::Complete);
+    assert_eq!(
+        (message.usage.input, message.usage.output),
+        (Some(7), Some(5))
+    );
+    assert!(message.usage.estimate > 0);
+    assert_eq!(detail.messages[1].usage, message.usage);
     assert_eq!(detail.messages[1].content, "Hello from Cairn.");
     assert_eq!(
         service
@@ -833,4 +844,64 @@ fn titles_are_compact_and_bounded() {
     assert_eq!(title.chars().count(), 49);
     assert!(title.ends_with('…'));
     assert_eq!(heuristic_title("   "), "New conversation");
+}
+
+#[tokio::test]
+async fn override_controls_follow_up_and_document_search() {
+    let (service, _mock) = setup(true).await;
+    let mut first = begin(&service, None, "original").await;
+    let id = first.start.conversation_id.clone();
+    let provider = first.start.assistant_message.provider_id.clone().unwrap();
+    collect_until_terminal(&mut first).await;
+    service
+        .set_model_override(id.clone(), Some((provider.clone(), "mock-model-2".into())))
+        .await
+        .unwrap();
+    let mut next = service
+        .start_chat(StartChatInput {
+            conversation_id: Some(id.clone()),
+            provider_id: provider,
+            model: "mock-model".into(),
+            content: "question".into(),
+            attachments: vec![crate::Attachment {
+                name: "a.txt".into(),
+                mime: "text/plain".into(),
+                text: None,
+                data: "bmVlZGxl".into(),
+            }],
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        next.start.assistant_message.model_id.as_deref(),
+        Some("mock-model-2")
+    );
+    collect_until_terminal(&mut next).await;
+    assert_eq!(
+        service.search_history("needle".into()).await.unwrap(),
+        vec![id]
+    );
+}
+
+#[tokio::test]
+async fn removing_a_model_clears_its_override() {
+    let (service, _mock) = setup(true).await;
+    let mut first = begin(&service, None, "first").await;
+    let id = first.start.conversation_id.clone();
+    let provider = first.start.assistant_message.provider_id.clone().unwrap();
+    collect_until_terminal(&mut first).await;
+    service
+        .set_model_override(id.clone(), Some((provider.clone(), "mock-model-2".into())))
+        .await
+        .unwrap();
+    let mut config = service.db.get_provider(provider).await.unwrap();
+    config.models.retain(|m| m != "mock-model-2");
+    service.db.save_provider(config, 100).await.unwrap();
+    assert!(service
+        .get_conversation(id)
+        .await
+        .unwrap()
+        .conversation
+        .model_override
+        .is_none());
 }

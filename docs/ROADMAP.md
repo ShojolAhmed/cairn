@@ -42,22 +42,22 @@ These extend the decisions in [DECISIONS.md](DECISIONS.md) and
   recovery, rotating logs with redaction, OS-vault secrets
 - Settings: general, providers, data & diagnostics, about
 
-## Phase 2 — Richer conversations (planned)
+## Phase 2 — Richer conversations (implemented on the phase branch, verification ongoing)
 
-- Message attachments (images and documents) with provider-specific encoding
-  and size limits
-- Document extraction for attached files (such as PDF, Office documents, plain
-  text, and Markdown) with clear handling for unsupported, scanned, or
-  encrypted files; extracted text is stored for preview, search, and later
-  retrieval
-- Per-conversation model/provider overrides and conversation branching
-- Conversation management: archive, folders or tags, and bulk cleanup alongside
-  pin, rename, and delete
-- Conversation export (Markdown/JSON) and import
-- Full-text search across message bodies and conversation metadata (SQLite
-  FTS5)
-- Prompt library and reusable system-prompt presets
-- Incremental token/usage accounting surfaced per message
+- [x] PNG, JPEG and WebP attachments with model checks, size limits and
+  protocol-specific encoding. Custom vision model recognition is limited.
+- [x] Preview and extract UTF-8 text, Markdown, PDF and Word DOCX body text.
+  Scans require external OCR. Encrypted or unreadable files return errors.
+- [x] Per-chat model/provider overrides and independent branches through a reply.
+- [x] Archive, tags, confirmed archive cleanup, pin, rename and delete.
+- [x] Markdown and JSON export, validated Cairn JSON import.
+- [x] SQLite FTS5 over titles, tags, message content, model/provider IDs,
+  filenames and extracted text.
+- [x] Reusable composer prompts and global system-prompt presets.
+- [x] Incremental reply estimates and provider-reported usage where available.
+
+Remaining verification includes live provider compatibility, end-to-end file
+downloads and broader Windows scaling checks. See [Phase 2 notes](PHASE2.md).
 
 ## Phase 3 — Tools & integrations (planned)
 

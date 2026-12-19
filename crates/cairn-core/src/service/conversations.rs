@@ -59,12 +59,43 @@ impl AppService {
         }
         self.db.set_model_override(id, choice).await
     }
-    pub async fn preview_file(&self, file: crate::Attachment) -> AppResult<crate::Attachment> {
-        crate::media::prepare(vec![file])
-            .await?
+    pub fn cancel_preview(&self, id: String) -> bool {
+        if let Some(token) = self
+            .previews
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&id)
+        {
+            token.cancel();
+            return true;
+        }
+        false
+    }
+    pub async fn preview_file(
+        &self,
+        id: String,
+        file: crate::Attachment,
+    ) -> AppResult<crate::Attachment> {
+        let token = tokio_util::sync::CancellationToken::new();
+        {
+            let mut jobs = self.previews.lock().unwrap_or_else(|e| e.into_inner());
+            if jobs.len() >= 4 || jobs.contains_key(&id) {
+                return Err(AppError::Validation(
+                    "Wait for current previews to finish.".into(),
+                ));
+            }
+            jobs.insert(id.clone(), token.clone());
+        }
+        let result = crate::media::prepare_with_cancel(vec![file], token).await;
+        self.previews
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id);
+        result?
             .pop()
             .ok_or_else(|| AppError::Validation("Missing file.".into()))
     }
+
     pub async fn export_chat(&self, id: String, markdown: bool) -> AppResult<String> {
         let mut detail = self.get_conversation(id).await?;
         for m in &mut detail.messages {

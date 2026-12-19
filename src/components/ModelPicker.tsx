@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  Plus,
-  PlugZap,
-  Search,
-  Settings2,
-} from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Plus, PlugZap, Search, Settings2 } from "lucide-react";
 import { cx } from "../lib/format";
 import { isProviderReady, providerStatus } from "../lib/providers";
 import { NEW_PROVIDER, chatChoice, resolveSelection, useCairn } from "../store/useCairn";
@@ -32,15 +24,19 @@ export function ModelPicker() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const choice=useCairn(chatChoice);
-  const inChat=useCairn(s=>!!s.activeConversationId);
-  const selection = resolveSelection(providers, choice?{activeProviderId:choice[0],activeModel:choice[1]}:settings);
+  const choice = useCairn(chatChoice);
+  const inChat = useCairn((s) => !!s.activeConversationId);
+  const selection = resolveSelection(
+    providers,
+    choice ? { activeProviderId: choice[0], activeModel: choice[1] } : settings,
+  );
   const readyProviders = useMemo(
     () => providers.filter((provider) => isProviderReady(provider) && provider.models.length > 0),
     [providers],
   );
   const unreadyProviders = useMemo(
-    () => providers.filter((provider) => !isProviderReady(provider) || provider.models.length === 0),
+    () =>
+      providers.filter((provider) => !isProviderReady(provider) || provider.models.length === 0),
     [providers],
   );
   const totalModels = readyProviders.reduce((total, provider) => total + provider.models.length, 0);
@@ -109,9 +105,7 @@ export function ModelPicker() {
     }))
     .filter((group) => group.models.length > 0);
   const visibleUnready = normalizedQuery
-    ? unreadyProviders.filter((provider) =>
-        provider.name.toLowerCase().includes(normalizedQuery),
-      )
+    ? unreadyProviders.filter((provider) => provider.name.toLowerCase().includes(normalizedQuery))
     : unreadyProviders;
   const hasResults = visibleReady.length > 0 || visibleUnready.length > 0;
 
@@ -146,10 +140,10 @@ export function ModelPicker() {
       {open && (
         <div className="model-menu" role="dialog" aria-label="Choose a model">
           <div className="model-menu__head">
-            <span className="model-menu__title">{inChat?"Model for this chat":"Default model"}</span>
-            <span className="model-menu__count">
-              {readyProviders.length} connected
+            <span className="model-menu__title">
+              {inChat ? "Model for this chat" : "Default model"}
             </span>
+            <span className="model-menu__count">{readyProviders.length} connected</span>
           </div>
 
           {totalModels > 6 && (
@@ -226,14 +220,16 @@ export function ModelPicker() {
             )}
 
             {!hasResults && (
-              <div className="model-menu__empty">
-                No models match “{query.trim()}”.
-              </div>
+              <div className="model-menu__empty">No models match “{query.trim()}”.</div>
             )}
           </div>
 
           <div className="model-menu__footer">
-            {choice && <button className="model-menu__foot-btn" onClick={()=>choose("","")}>Use default</button>}
+            {choice && (
+              <button className="model-menu__foot-btn" onClick={() => choose("", "")}>
+                Use default
+              </button>
+            )}
             <button
               type="button"
               className="model-menu__foot-btn"

@@ -310,10 +310,13 @@ impl AppService {
         &self,
         mut input: EditAndResendInput,
     ) -> AppResult<ChatStreamHandle> {
-        if let Some(id) = Some(input.conversation_id.clone()) {
-            if let Some(choice) = self.db.get_summary(id).await?.model_override {
-                (input.provider_id, input.model) = choice;
-            }
+        if let Some(choice) = self
+            .db
+            .get_summary(input.conversation_id.clone())
+            .await?
+            .model_override
+        {
+            (input.provider_id, input.model) = choice;
         }
 
         let content = validate_content(&input.content)?;
@@ -381,10 +384,13 @@ impl AppService {
     /// Replace an assistant message (and anything after it) with a fresh reply
     /// to the same preceding user prompt.
     pub async fn regenerate(&self, mut input: RegenerateInput) -> AppResult<ChatStreamHandle> {
-        if let Some(id) = Some(input.conversation_id.clone()) {
-            if let Some(choice) = self.db.get_summary(id).await?.model_override {
-                (input.provider_id, input.model) = choice;
-            }
+        if let Some(choice) = self
+            .db
+            .get_summary(input.conversation_id.clone())
+            .await?
+            .model_override
+        {
+            (input.provider_id, input.model) = choice;
         }
 
         let detail = self
@@ -636,9 +642,7 @@ async fn emit_delta(
     tx: &mpsc::Sender<ChatStreamEvent>,
     events_open: &mut bool,
     request_id: &str,
-    conversation_id: &str,
-    message_id: &str,
-    usage: crate::Usage,
+    assistant: &Message,
     channel: DeltaChannel,
     delta: &str,
 ) {
@@ -647,11 +651,11 @@ async fn emit_delta(
     }
     let event = snapshot_event(
         request_id,
-        conversation_id,
-        message_id,
+        &assistant.conversation_id,
+        &assistant.id,
         ChatEventPayload::Delta {
             channel,
-            usage,
+            usage: assistant.usage,
             delta: delta.to_string(),
         },
     );
@@ -721,9 +725,7 @@ async fn run_generation(
                         &tx,
                         &mut events_open,
                         &request_id,
-                        &conversation_id,
-                        &message_id,
-                        assistant.usage,
+                        &assistant,
                         DeltaChannel::Reasoning,
                         &delta,
                     )
@@ -737,9 +739,7 @@ async fn run_generation(
                         &tx,
                         &mut events_open,
                         &request_id,
-                        &conversation_id,
-                        &message_id,
-                        assistant.usage,
+                        &assistant,
                         DeltaChannel::Text,
                         &delta,
                     )

@@ -7,7 +7,7 @@ export type SendShortcut = "enter" | "mod_enter";
 export interface AppSettings {
   theme: ThemePreference;
   sendShortcut: SendShortcut;
-  prompts:{title:string;body:string;system:boolean}[];
+  prompts: { title: string; body: string; system: boolean }[];
   systemPrompt: string;
   activeProviderId: string | null;
   activeModel: string | null;
@@ -128,11 +128,20 @@ export interface ErrorPayload {
 export type Role = "user" | "assistant";
 export type MessageStatus = "complete" | "streaming" | "stopped" | "error" | "interrupted";
 
-export interface Attachment {text?:string|null;name:string;mime:string;data:string}
-export interface Usage {input:number|null;output:number|null;estimate:number}
+export interface Attachment {
+  text?: string | null;
+  name: string;
+  mime: string;
+  data: string;
+}
+export interface Usage {
+  input: number | null;
+  output: number | null;
+  estimate: number;
+}
 export interface Message {
-  usage:Usage;
-  attachments:Attachment[];
+  usage: Usage;
+  attachments: Attachment[];
   id: string;
   conversationId: string;
   role: Role;
@@ -151,9 +160,9 @@ export interface ConversationSummary {
   title: string;
   createdAt: string;
   updatedAt: string;
-  modelOverride: [string,string] | null;
-  archived:boolean;
-  tags:string;
+  modelOverride: [string, string] | null;
+  archived: boolean;
+  tags: string;
   pinned: boolean;
   messageCount: number;
   preview: string;
@@ -165,7 +174,7 @@ export interface ConversationDetail {
 }
 
 export interface StartChatInput {
-  attachments:Attachment[];
+  attachments: Attachment[];
   conversationId: string | null;
   content: string;
   providerId: string;
@@ -205,7 +214,7 @@ interface ChatEventBase {
 
 export type ChatStreamEvent = ChatEventBase &
   (
-    | { type: "delta"; usage:Usage; channel: DeltaChannel; delta: string }
+    | { type: "delta"; usage: Usage; channel: DeltaChannel; delta: string }
     | { type: "done"; message: Message; conversation: ConversationSummary }
     | {
         type: "error";

@@ -10,15 +10,16 @@ export function RenameDialog() {
   const renameConversation = useCairn((state) => state.renameConversation);
 
   const target = conversations.find((item) => item.id === renameTargetId);
-  const [tags,setTags]=useState("");
-  const [archived,setArchived]=useState(false);
+  const [tags, setTags] = useState("");
+  const [archived, setArchived] = useState(false);
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (renameTargetId && target) {
-      setTags(target.tags);setArchived(target.archived);
+      setTags(target.tags);
+      setArchived(target.archived);
       setTitle(target.title);
       setError(null);
       setSaving(false);
@@ -45,13 +46,13 @@ export function RenameDialog() {
       setError("Keep titles under 120 characters.");
       return;
     }
-    if (cleaned === target.title && tags===target.tags && archived===target.archived) {
+    if (cleaned === target.title && tags === target.tags && archived === target.archived) {
       closeRename();
       return;
     }
     setSaving(true);
     setError(null);
-    const ok = await renameConversation(target.id, cleaned,tags,archived);
+    const ok = await renameConversation(target.id, cleaned, tags, archived);
     setSaving(false);
     if (!ok) setError("Cairn couldn’t rename that conversation. Check the log for details.");
   };
@@ -86,9 +87,24 @@ export function RenameDialog() {
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "rename-error" : undefined}
         />
-        <label className="field-label" htmlFor="tags">Tags, separated by commas</label>
-        <input id="tags" className="text-input" maxLength={240} value={tags} onChange={e=>setTags(e.target.value)}/>
-        <label className="field-label"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/> Archived</label>
+        <label className="field-label" htmlFor="tags">
+          Tags, separated by commas
+        </label>
+        <input
+          id="tags"
+          className="text-input"
+          maxLength={240}
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+        />
+        <label className="field-label">
+          <input
+            type="checkbox"
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />{" "}
+          Archived
+        </label>
         {error && (
           <p id="rename-error" className="field-error" role="alert">
             {error}

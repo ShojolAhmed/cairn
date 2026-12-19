@@ -123,11 +123,16 @@ async fn organize(
 }
 
 #[tauri::command]
+fn cancel_preview(state: State<'_, AppState>, id: String) -> bool {
+    state.service.cancel_preview(id)
+}
+#[tauri::command]
 async fn preview_file(
     state: State<'_, AppState>,
+    id: String,
     file: cairn_core::Attachment,
 ) -> Result<cairn_core::Attachment, ErrorPayload> {
-    state.service.preview_file(file).await.map_err(to_ipc)
+    state.service.preview_file(id, file).await.map_err(to_ipc)
 }
 
 #[tauri::command]
@@ -498,6 +503,7 @@ pub fn run() {
             set_model_override,
             branch_conversation,
             organize,
+            cancel_preview,
             preview_file,
             search_history,
             export_chat,

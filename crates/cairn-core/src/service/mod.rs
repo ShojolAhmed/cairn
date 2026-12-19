@@ -35,6 +35,7 @@ pub struct AppService {
     paths: AppPaths,
     secrets: Arc<dyn SecretStore>,
     hub: Arc<ProviderHub>,
+    previews: Arc<Mutex<HashMap<String, CancellationToken>>>,
     active: Arc<Mutex<HashMap<String, ActiveGeneration>>>,
 }
 
@@ -75,6 +76,7 @@ impl AppService {
             paths,
             secrets,
             hub,
+            previews: Arc::default(),
             active: Arc::new(Mutex::new(HashMap::new())),
         };
         let providers = service.db.list_providers().await?;

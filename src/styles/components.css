@@ -1549,3 +1549,42 @@ html[data-rendering="software"] .sidebar-backdrop {
     padding: var(--space-4);
   }
 }
+
+/* Bound previews and dialog height at compact logical window sizes. */
+.attachment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-height: 24vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.attachment-list summary, .message-list summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.message-usage {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: 11.5px;
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}
+.rename-dialog {
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+}
+.composer__box { container-type: inline-size; }
+@container (max-width: 570px) {
+  .composer__controls .composer__hint { display: none; }
+  .model-menu__footer { flex-wrap: wrap; }
+}
+
+.prompt-library > .text-input,
+.prompt-library > .field-label {
+  margin-top: var(--space-2);
+}
+.prompt-library > .field-label:has(.text-input) {
+  display: grid;
+  gap: var(--space-1);
+}

@@ -61,23 +61,34 @@ impl Database {
     }
 
     pub async fn branch(&self, source: String, anchor: String) -> AppResult<ConversationSummary> {
-        self.run(move|conn|{
- let tx=conn.transaction()?;
- let id=crate::models::new_id();
- let now=crate::models::now_iso();
- let mut history=fetch_messages(&tx,&source)?;
- let end=history.iter().position(|m|m.id==anchor && m.status!=MessageStatus::Streaming).ok_or_else(||AppError::Validation("Choose a saved message.".into()))?;
- history.truncate(end+1);
- tx.execute("INSERT INTO conversations(id,title,created_at,updated_at,override_provider,override_model) SELECT ?1,substr('Branch · '||title,1,120),?2,?2,override_provider,override_model FROM conversations WHERE id=?3",params![id,now,source])?;
- for mut m in history{
- m.id=crate::models::new_id();
- m.conversation_id=id.clone();
- insert_message_row(&tx,&m)?;
- }
- let result=fetch_summary(&tx,&id)?.ok_or_else(||AppError::NotFound("Branch missing.".into()))?;
- tx.commit()?;
- Ok(result)
- }).await
+        self.run(move |conn| {
+            let tx = conn.transaction()?;
+            let id = crate::models::new_id();
+            let now = crate::models::now_iso();
+            let mut history = fetch_messages(&tx, &source)?;
+            let end = history
+                .iter()
+                .position(|m| m.id == anchor && m.status != MessageStatus::Streaming)
+                .ok_or_else(|| AppError::Validation("Choose a saved message.".into()))?;
+            history.truncate(end + 1);
+            tx.execute(
+                "INSERT INTO conversations(id,title,created_at,updated_at,
+                    override_provider,override_model,tags)
+                 SELECT ?1,substr('Branch · '||title,1,120),?2,?2,override_provider,
+                    override_model,tags FROM conversations WHERE id=?3",
+                params![id, now, source],
+            )?;
+            for mut message in history {
+                message.id = crate::models::new_id();
+                message.conversation_id = id.clone();
+                insert_message_row(&tx, &message)?;
+            }
+            let result = fetch_summary(&tx, &id)?
+                .ok_or_else(|| AppError::NotFound("Branch missing.".into()))?;
+            tx.commit()?;
+            Ok(result)
+        })
+        .await
     }
     pub async fn set_model_override(
         &self,
@@ -99,15 +110,31 @@ impl Database {
         &self,
         detail: ConversationDetail,
     ) -> AppResult<ConversationSummary> {
-        self.run(move|conn|{
- let tx=conn.transaction()?;
- let c=detail.conversation;
- tx.execute("INSERT INTO conversations (id,title,created_at,updated_at,pinned,archived,tags) VALUES (?,?,?,?,?,?,?)",params![c.id,c.title,c.created_at,c.updated_at,c.pinned,c.archived,c.tags])?;
- for m in detail.messages{insert_message_row(&tx,&m)?}
- let result=fetch_summary(&tx,&c.id)?.ok_or_else(||AppError::NotFound("Import missing.".into()))?;
- tx.commit()?;
- Ok(result)
- }).await
+        self.run(move |conn| {
+            let tx = conn.transaction()?;
+            let c = detail.conversation;
+            tx.execute(
+                "INSERT INTO conversations (id,title,created_at,updated_at,pinned,archived,tags)
+                 VALUES (?,?,?,?,?,?,?)",
+                params![
+                    c.id,
+                    c.title,
+                    c.created_at,
+                    c.updated_at,
+                    c.pinned,
+                    c.archived,
+                    c.tags
+                ],
+            )?;
+            for message in detail.messages {
+                insert_message_row(&tx, &message)?;
+            }
+            let result = fetch_summary(&tx, &c.id)?
+                .ok_or_else(|| AppError::NotFound("Import missing.".into()))?;
+            tx.commit()?;
+            Ok(result)
+        })
+        .await
     }
     pub async fn search_history(&self, query: String) -> AppResult<Vec<String>> {
         let terms = query
@@ -119,11 +146,17 @@ impl Database {
         if terms.is_empty() {
             return Ok(Vec::new());
         }
-        self.run(move|conn|{
- let mut stmt=conn.prepare("SELECT DISTINCT conversation_id FROM history_fts WHERE history_fts MATCH ?1 LIMIT 500")?;
- let hits=stmt.query_map([terms],|r|r.get(0))?.collect::<Result<Vec<_>,_>>()?;
- Ok(hits)
- }).await
+        self.run(move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT DISTINCT conversation_id FROM history_fts
+ WHERE history_fts MATCH ?1 LIMIT 500",
+            )?;
+            let hits = stmt
+                .query_map([terms], |r| r.get(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(hits)
+        })
+        .await
     }
     pub async fn organize(
         &self,

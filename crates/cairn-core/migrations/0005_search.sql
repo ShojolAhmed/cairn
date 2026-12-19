@@ -24,4 +24,3 @@ END;
 CREATE TRIGGER messages_fts_DELETE AFTER DELETE  ON messages BEGIN
   DELETE FROM history_fts WHERE rowid=old.rowid;
 END;
-
