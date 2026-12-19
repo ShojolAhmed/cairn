@@ -748,11 +748,23 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: var(--space-6) var(--space-6) var(--space-4);
+  padding: var(--space-6) var(--space-6) var(--space-8);
   overscroll-behavior: contain;
-  /* Softly fade scrolled content above the composer instead of hard-clipping it. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-8)), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-8)), transparent 100%);
+  /* Fade content smoothly into both scroll edges so lines never end on a hard cut. */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--space-4),
+    #000 calc(100% - var(--space-12)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--space-4),
+    #000 calc(100% - var(--space-12)),
+    transparent 100%
+  );
 }
 
 .chat-scroll--empty {
@@ -1254,7 +1266,8 @@
   position: relative;
   z-index: 12;
   flex: none;
-  padding: var(--space-2) var(--space-6) var(--space-3);
+  /* No top inset: the composer edge meets the scroll viewport, so its shadow sits over the fade. */
+  padding: 0 var(--space-6) var(--space-3);
 }
 
 .composer {
@@ -1491,11 +1504,11 @@
   }
 
   .chat-scroll {
-    padding: var(--space-5) var(--space-4) var(--space-4);
+    padding: var(--space-5) var(--space-4) var(--space-8);
   }
 
   .composer-area {
-    padding: var(--space-2) var(--space-4) var(--space-2);
+    padding: 0 var(--space-4) var(--space-2);
   }
 }
 
