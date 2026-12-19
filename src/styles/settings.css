@@ -946,3 +946,56 @@ code.path-row__value {
     gap: var(--space-1);
   }
 }
+
+/* Conversation transfer */
+.transfer {
+  container-type: inline-size;
+}
+
+.transfer .settings-section__intro {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.transfer .settings-section__intro > div {
+  flex: 1 1 220px;
+}
+
+.transfer .settings-section__intro > .btn {
+  margin: 0;
+}
+
+.transfer__export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 136px auto;
+  align-items: end;
+  gap: var(--space-3);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-4);
+}
+
+.transfer__export .select-input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.transfer__export .btn {
+  height: 38px;
+}
+
+.settings-panel .transfer > p {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 460px) {
+  .transfer__export {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .transfer__export > :first-child {
+    grid-column: 1 / -1;
+  }
+}

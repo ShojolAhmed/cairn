@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { toErrorPayload } from "../lib/errors";
 import { useCairn } from "../store/useCairn";
 import type { Message, ProviderConfig } from "../types";
+import { AttachmentPreview } from "./AttachmentPreview";
 import { ErrorCard } from "./ErrorCard";
 import { Markdown } from "./Markdown";
 import { ProviderMark, Spinner } from "./Primitives";
@@ -19,13 +20,11 @@ function BranchAction({ message, busy }: { message: Message; busy: boolean }) {
       useCairn.setState((state) => ({ conversations: [summary, ...state.conversations] }));
       await useCairn.getState().selectConversation(summary.id);
     } catch (error) {
-      useCairn
-        .getState()
-        .pushToast({
-          tone: "error",
-          title: "Could not branch",
-          message: toErrorPayload(error).message,
-        });
+      useCairn.getState().pushToast({
+        tone: "error",
+        title: "Could not branch",
+        message: toErrorPayload(error).message,
+      });
     } finally {
       setPending(false);
     }
@@ -206,23 +205,9 @@ function UserMessage({ message, hasLaterMessages, canEdit }: UserMessageProps) {
   return (
     <article className="message message--user" aria-label="Your message">
       <div className="user-bubble">
-        {message.attachments.map((f, i) =>
-          f.text ? (
-            <details key={i}>
-              <summary>{f.name}</summary>
-              <pre style={{ whiteSpace: "pre-wrap", maxHeight: 240, overflow: "auto" }}>
-                {f.text}
-              </pre>
-            </details>
-          ) : (
-            <img
-              key={i}
-              alt={f.name}
-              style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 10 }}
-              src={"data:" + f.mime + ";base64," + f.data}
-            />
-          ),
-        )}
+        {message.attachments.map((file, i) => (
+          <AttachmentPreview key={i} file={file} />
+        ))}
         <p>{message.content}</p>
       </div>
       <div className="message-actions message-actions--user">

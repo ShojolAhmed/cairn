@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowUp, Square, Paperclip } from "lucide-react";
+import { ArrowUp, Square, Paperclip, X } from "lucide-react";
 import { api } from "../lib/api";
 import { modKeyLabel } from "../lib/format";
 import { NEW_KEY, useCairn } from "../store/useCairn";
+import { AttachmentPreview } from "./AttachmentPreview";
 import { PromptLibrary } from "./PromptLibrary";
 import { ModelPicker } from "./ModelPicker";
 import { Kbd, Spinner } from "./Primitives";
@@ -157,18 +158,13 @@ export function Composer({ onOwnMessage }: ComposerProps) {
         {!!files?.length && (
           <div className="attachment-list">
             {files.map((f, i) => (
-              <div key={i} style={{ maxWidth: "100%" }}>
-                {f.text && (
-                  <details>
-                    <summary>{f.name}</summary>
-                    <pre style={{ maxHeight: 140, overflow: "auto", whiteSpace: "pre-wrap" }}>
-                      {f.text}
-                    </pre>
-                  </details>
-                )}
+              <div key={i} className="attachment-chip">
+                <AttachmentPreview file={f} compact />
                 <button
-                  className="btn btn--secondary"
+                  type="button"
+                  className="icon-btn icon-btn--sm icon-btn--ghost"
                   title={"Remove " + f.name}
+                  aria-label={"Remove " + f.name}
                   disabled={starting || reading}
                   onClick={() =>
                     useCairn.setState((s) => ({
@@ -176,16 +172,7 @@ export function Composer({ onOwnMessage }: ComposerProps) {
                     }))
                   }
                 >
-                  {!f.text && (
-                    <img
-                      width={36}
-                      height={36}
-                      style={{ objectFit: "cover" }}
-                      src={"data:" + f.mime + ";base64," + f.data}
-                      alt={f.name}
-                    />
-                  )}{" "}
-                  ×
+                  <X size={14} />
                 </button>
               </div>
             ))}
@@ -210,7 +197,7 @@ export function Composer({ onOwnMessage }: ComposerProps) {
             <PromptLibrary draft={draft} />
             <button
               type="button"
-              className="icon-btn icon-btn--ghost"
+              className="icon-btn icon-btn--md icon-btn--ghost"
               title={reading ? "Cancel preview" : "Attach image or document"}
               aria-label={reading ? "Cancel preview" : "Attach image or document"}
               disabled={starting}

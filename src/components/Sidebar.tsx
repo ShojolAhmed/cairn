@@ -236,25 +236,26 @@ export function Sidebar() {
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: 4, padding: "4px 12px" }}>
-            <select
-              className="text-input"
-              style={{ minWidth: 0 }}
-              aria-label="History filter"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="">Conversations</option>
-              <option value="archive">Archive ({archived.length})</option>
-              {tags.map((tag) => (
-                <option key={tag} value={"#" + tag}>
-                  #{tag}
-                </option>
-              ))}
-            </select>
+          <div className="history-filter">
+            <div className="select-wrap">
+              <select
+                className="select-input"
+                aria-label="History filter"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="">Conversations</option>
+                <option value="archive">Archive ({archived.length})</option>
+                {tags.map((tag) => (
+                  <option key={tag} value={"#" + tag}>
+                    #{tag}
+                  </option>
+                ))}
+              </select>
+            </div>
             {filter === "archive" && archived.length > 0 && (
               <button
-                className="btn btn--secondary"
+                className="btn btn--sm btn--danger-outline"
                 onClick={() =>
                   requestConfirm({
                     title: "Empty archive?",

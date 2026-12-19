@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useCairn } from "../store/useCairn";
 import { Modal } from "./Modal";
-import { Spinner } from "./Primitives";
+import { Spinner, Switch } from "./Primitives";
 
 export function RenameDialog() {
   const renameTargetId = useCairn((state) => state.renameTargetId);
@@ -70,7 +70,7 @@ export function RenameDialog() {
         <h2 id="rename-title" className="dialog-title">
           Organize conversation
         </h2>
-        <p className="dialog-copy">A short, recognizable title makes it easier to find later.</p>
+        <p className="dialog-copy">Update the title, add tags or move this chat to the archive.</p>
         <label className="field-label" htmlFor="rename-input">
           Title
         </label>
@@ -88,23 +88,31 @@ export function RenameDialog() {
           aria-describedby={error ? "rename-error" : undefined}
         />
         <label className="field-label" htmlFor="tags">
-          Tags, separated by commas
+          Tags
         </label>
         <input
           id="tags"
+          placeholder="Separate tags with commas"
           className="text-input"
           maxLength={240}
           value={tags}
           onChange={(e) => setTags(e.target.value)}
         />
-        <label className="field-label">
-          <input
-            type="checkbox"
+        <div className="dialog-switch">
+          <div>
+            <label htmlFor="archive-chat" className="field-label">
+              Archived
+            </label>
+            <p className="field-hint">Hide this chat from the main list.</p>
+          </div>
+          <Switch
+            id="archive-chat"
+            label="Archived"
             checked={archived}
-            onChange={(e) => setArchived(e.target.checked)}
-          />{" "}
-          Archived
-        </label>
+            onChange={setArchived}
+            disabled={saving}
+          />
+        </div>
         {error && (
           <p id="rename-error" className="field-error" role="alert">
             {error}

@@ -200,7 +200,7 @@ export function DataPanel() {
             </div>
           </section>
 
-          <Transfer/>
+          <Transfer />
           <section className="settings-section settings-section--danger">
             <div className="settings-section__intro settings-section__intro--row">
               <div>

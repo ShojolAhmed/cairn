@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { Download, Upload } from "lucide-react";
+import { Spinner } from "../Primitives";
 import { api } from "../../lib/api";
 import { useCairn } from "../../store/useCairn";
 
@@ -8,10 +10,15 @@ export function Transfer() {
     useCairn.getState().activeConversationId ?? conversations[0]?.id ?? "",
   );
   const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [format, setFormat] = useState("json");
+  const [action, setAction] = useState<"import" | "export" | null>(null);
+  const [failed, setFailed] = useState(false);
+  const busy = action !== null;
+  const selected = conversations.some((c) => c.id === id) ? id : (conversations[0]?.id ?? "");
   const input = useRef<HTMLInputElement>(null);
   async function transfer(file: File | null, markdown = false) {
-    setBusy(true);
+    setFailed(false);
+    setAction(file ? "import" : "export");
     setStatus(file ? "Importing…" : "Preparing download…");
     try {
       if (file) {
@@ -22,43 +29,32 @@ export function Transfer() {
         setStatus("Imported " + summary.title + (summary.archived ? " into Archive" : ""));
         void useCairn.getState().loadDiagnostics();
       } else {
-        const data = await api.exportChat(id, markdown);
+        const data = await api.exportChat(selected, markdown);
         const link = document.createElement("a");
         link.href = URL.createObjectURL(
           new Blob([data], { type: markdown ? "text/markdown" : "application/json" }),
         );
-        link.download = "cairn-" + id + (markdown ? ".md" : ".json");
+        link.download = "cairn-" + selected + (markdown ? ".md" : ".json");
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
         setStatus("Download requested");
       }
     } catch (e) {
+      setFailed(true);
       setStatus((e as Error).message ?? "Transfer failed");
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
   return (
-    <section className="settings-section">
-      <h3 className="settings-section__title">Import and export</h3>
-      <p className="settings-section__copy">
-        JSON includes messages, reasoning and files. Markdown includes answers and document text.
-        Imported chats use your default model.
-      </p>
-      <select
-        className="text-input"
-        aria-label="Conversation to export"
-        value={id}
-        onChange={(e) => select(e.target.value)}
-      >
-        {!conversations.length && <option value="">No conversations yet</option>}
-        {conversations.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.title}
-          </option>
-        ))}
-      </select>
-      <div className="dialog-actions" style={{ flexWrap: "wrap" }}>
+    <section className="settings-section transfer" aria-busy={busy}>
+      <div className="settings-section__intro settings-section__intro--row">
+        <div>
+          <h3 className="settings-section__title">Import and export</h3>
+          <p className="settings-section__copy">
+            Import a Cairn JSON file as a new chat using your default model.
+          </p>
+        </div>
         <input
           type="file"
           hidden
@@ -71,30 +67,78 @@ export function Transfer() {
           }}
         />
         <button
-          className="btn btn--secondary"
+          className="btn btn--sm btn--secondary"
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          Import JSON
-        </button>
-        <button
-          className="btn btn--secondary"
-          disabled={busy || !id}
-          onClick={() => void transfer(null, true)}
-        >
-          Export Markdown
-        </button>
-        <button
-          className="btn btn--secondary"
-          disabled={busy || !id}
-          onClick={() => void transfer(null)}
-        >
-          Export JSON
+          {action === "import" ? <Spinner size={14} /> : <Upload size={14} />}Import JSON
         </button>
       </div>
-      <p role="status" className="settings-section__copy">
-        {status}
+      <div className="transfer__export">
+        <div className="dialog-field">
+          <label className="field-label" htmlFor="export-chat">
+            Conversation
+          </label>
+          <div className="select-wrap">
+            <select
+              className="select-input"
+              id="export-chat"
+              disabled={busy || !selected}
+              value={selected}
+              onChange={(e) => {
+                select(e.target.value);
+                setStatus("");
+              }}
+            >
+              {!selected && <option value="">No conversations yet</option>}
+              {conversations.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="dialog-field">
+          <label className="field-label" htmlFor="export-format">
+            Format
+          </label>
+          <div className="select-wrap">
+            <select
+              className="select-input"
+              id="export-format"
+              value={format}
+              disabled={busy || !selected}
+              onChange={(e) => {
+                setFormat(e.target.value);
+                setStatus("");
+              }}
+            >
+              <option value="json">JSON</option>
+              <option value="md">Markdown</option>
+            </select>
+          </div>
+        </div>
+        <button
+          className="btn btn--secondary"
+          disabled={busy || !selected}
+          onClick={() => void transfer(null, format === "md")}
+        >
+          {action === "export" ? <Spinner size={14} /> : <Download size={14} />}Export
+        </button>
+      </div>
+      <p className="field-hint">
+        {!selected
+          ? "Save a conversation to enable export."
+          : format === "json"
+            ? "JSON includes messages, reasoning and attached files."
+            : "Markdown includes messages and extracted document text."}
       </p>
+      {status && (
+        <p role={failed ? "alert" : "status"} className={failed ? "field-error" : "field-hint"}>
+          {status}
+        </p>
+      )}
     </section>
   );
 }
