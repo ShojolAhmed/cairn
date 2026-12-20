@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch, Spinner } from "./Primitives";
+import { Select, Switch, Spinner } from "./Primitives";
 import { BookOpen, Trash2, Plus } from "lucide-react";
 import { useCairn } from "../store/useCairn";
 import { DialogTopbar, Modal } from "./Modal";
@@ -75,23 +75,20 @@ export function PromptLibrary({ draft }: { draft: string }) {
           </h2>
           {prompts.length > 0 && (
             <div className="prompt-library__picker">
-              <div className="select-wrap">
-                <select
-                  className="select-input"
-                  value={index}
-                  disabled={busy}
-                  aria-label="Saved prompts"
-                  onChange={(e) => select(Number(e.target.value))}
-                >
-                  <option value={-1}>Choose a saved prompt</option>
-                  {prompts.map((p, i) => (
-                    <option key={i} value={i}>
-                      {p.system ? "System · " : ""}
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                label="Saved prompts"
+                icon={<BookOpen size={15} aria-hidden="true" />}
+                value={index}
+                disabled={busy}
+                onChange={select}
+                options={[
+                  { value: -1, label: "Choose a saved prompt" },
+                  ...prompts.map((prompt, i) => ({
+                    value: i,
+                    label: prompt.system ? `System · ${prompt.title}` : prompt.title,
+                  })),
+                ]}
+              />
               <button
                 className="btn btn--secondary"
                 disabled={busy || index === -1}

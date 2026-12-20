@@ -53,7 +53,7 @@ import type {
   ReasoningMode,
 } from "../../types";
 import { ErrorDiagnosticsPanel } from "../ErrorDiagnostics";
-import { ProviderMark, Segmented, Spinner } from "../Primitives";
+import { ProviderMark, Segmented, Select, Spinner } from "../Primitives";
 
 const PLACEHOLDER_URL: Record<ProviderFormat, string> = {
   openai_chat: "https://api.openai.com/v1",
@@ -827,19 +827,17 @@ export function ProviderEditor({ provider, onSaved, onDeleted }: ProviderEditorP
               <label className="field-label" htmlFor={`${formId}-format`}>
                 API format
               </label>
-              <div className="select-wrap">
-                <select
-                  id={`${formId}-format`}
-                  className={cx("select-input", isBuiltin && "is-readonly")}
-                  value={effectiveFormat}
-                  disabled={isBuiltin}
-                  onChange={(event) => onFormatChange(event.target.value as ProviderFormat)}
-                >
-                  <option value="openai_chat">{FORMAT_LABELS.openai_chat}</option>
-                  <option value="anthropic_messages">{FORMAT_LABELS.anthropic_messages}</option>
-                  <option value="gemini">{FORMAT_LABELS.gemini}</option>
-                </select>
-              </div>
+              <Select<ProviderFormat>
+                id={`${formId}-format`}
+                value={effectiveFormat}
+                disabled={isBuiltin}
+                onChange={onFormatChange}
+                options={[
+                  { value: "openai_chat", label: FORMAT_LABELS.openai_chat },
+                  { value: "anthropic_messages", label: FORMAT_LABELS.anthropic_messages },
+                  { value: "gemini", label: FORMAT_LABELS.gemini },
+                ]}
+              />
               <p className="field-hint">{FORMAT_HINTS[effectiveFormat]}</p>
             </div>
           </div>
@@ -1282,23 +1280,16 @@ export function ProviderEditor({ provider, onSaved, onDeleted }: ProviderEditorP
               <label className="field-label" htmlFor={`${formId}-tokens-field`}>
                 Output limit field
               </label>
-              <div className="select-wrap select-wrap--narrow">
-                <select
-                  id={`${formId}-tokens-field`}
-                  className="select-input"
-                  value={maxTokensField}
-                  onChange={(event) => {
-                    setMaxTokensField(event.target.value as MaxTokensField);
-                    markDirty();
-                  }}
-                >
-                  {MAX_TOKENS_FIELD_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                narrow
+                id={`${formId}-tokens-field`}
+                value={maxTokensField}
+                options={MAX_TOKENS_FIELD_OPTIONS}
+                onChange={(value) => {
+                  setMaxTokensField(value);
+                  markDirty();
+                }}
+              />
               <p className="field-hint">
                 {maxTokensField === "auto"
                   ? provider?.id === "openai"

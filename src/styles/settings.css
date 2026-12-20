@@ -950,110 +950,12 @@ code.path-row__value {
   padding-top: var(--space-4);
 }
 
-.transfer__picker > svg {
-  position: absolute;
-  left: var(--space-3);
-  color: var(--muted);
-  pointer-events: none;
-}
-
-.transfer__picker .select-input {
-  min-width: 0;
-  padding-left: 36px;
-  border-radius: var(--radius-md);
-  color: transparent;
-}
-
-.transfer__title {
-  position: absolute;
-  left: 36px;
-  right: var(--space-8);
-  pointer-events: none;
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.transfer__picker .select-input:disabled {
-  color: transparent;
-}
-
-.transfer__picker option {
-  color: var(--ink-soft);
-}
-
-.transfer__picker:has(:disabled) .transfer__title,
-.transfer__picker:has(:disabled) > svg {
-  opacity: 0.5;
-}
-
 .transfer__export .segmented__item {
   flex: auto;
 }
 
 .transfer__export .segmented:has(:disabled) {
   opacity: 0.6;
-}
-
-/* Keep native keyboard navigation and the fallback on older webviews. */
-@supports (appearance: base-select) {
-  .transfer__picker select,
-  .transfer__picker select::picker(select) {
-    appearance: base-select;
-  }
-
-  .transfer__picker select::picker-icon {
-    display: none;
-  }
-
-  .transfer__picker:has(:open)::after {
-    transform: translateY(-20%) rotate(225deg);
-  }
-
-  .transfer__picker select::picker(select) {
-    width: anchor-size(width);
-    max-height: min(280px, 40vh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    margin-block: var(--space-1);
-    padding: var(--space-1);
-    background: var(--surface-raised);
-    color: var(--ink-soft);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-  }
-
-  .transfer__picker option {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: 34px;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    font: 600 12.5px/1.4 var(--font-ui);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .transfer__picker option::checkmark {
-    order: 1;
-    margin-left: auto;
-  }
-
-  .transfer__picker option:hover,
-  .transfer__picker option:focus-visible {
-    background: var(--surface-hover);
-    color: var(--ink);
-  }
-
-  .transfer__picker option:checked {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-  }
 }
 
 .transfer__export .btn {

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Download, MessageSquareText, Upload } from "lucide-react";
-import { Segmented, Spinner } from "../Primitives";
+import { Segmented, Select, Spinner } from "../Primitives";
 import { api } from "../../lib/api";
 import { useCairn } from "../../store/useCairn";
 
@@ -80,30 +80,21 @@ export function Transfer() {
           <label className="field-label" htmlFor="export-chat">
             Conversation
           </label>
-          <div className="select-wrap transfer__picker">
-            <MessageSquareText size={15} aria-hidden="true" />
-            <select
-              className="select-input"
-              id="export-chat"
-              title={conversation?.title}
-              disabled={busy || !selected}
-              value={selected}
-              onChange={(e) => {
-                select(e.target.value);
-                setStatus("");
-              }}
-            >
-              {!selected && <option value="">No conversations yet</option>}
-              {conversations.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-            <span className="transfer__title" aria-hidden="true">
-              {conversation?.title ?? "No conversations yet"}
-            </span>
-          </div>
+          <Select
+            id="export-chat"
+            icon={<MessageSquareText size={15} aria-hidden="true" />}
+            disabled={busy || !selected}
+            value={selected}
+            options={
+              conversations.length
+                ? conversations.map((chat) => ({ value: chat.id, label: chat.title }))
+                : [{ value: "", label: "No conversations yet" }]
+            }
+            onChange={(value) => {
+              select(value);
+              setStatus("");
+            }}
+          />
         </div>
         <div className="dialog-field">
           <span className="field-label">Format</span>

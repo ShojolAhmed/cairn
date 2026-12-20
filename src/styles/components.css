@@ -465,6 +465,8 @@
 }
 
 .select-wrap {
+  --select-inset: var(--space-3);
+  min-width: 0;
   position: relative;
   display: flex;
   align-items: center;
@@ -487,15 +489,116 @@
   opacity: 0.45;
 }
 
-.select-input {
+.select-wrap--icon {
+  --select-inset: 36px;
+}
+
+.select-wrap > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.select-wrap .select-input {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: var(--space-8);
+  min-width: 0;
+  padding-inline: var(--select-inset) var(--space-8);
+  border-radius: var(--radius-md);
+  color: transparent;
   cursor: pointer;
 }
 
-.select-input:disabled {
+.select-wrap .select-input:disabled {
+  color: transparent;
   cursor: default;
+}
+
+/* Keep long labels clear of the chevron in both native and base-select controls. */
+.select-title {
+  position: absolute;
+  left: var(--select-inset);
+  right: var(--space-8);
+  pointer-events: none;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.select-wrap option {
+  color: var(--ink-soft);
+}
+
+.select-wrap:has(:disabled) .select-title,
+.select-wrap:has(:disabled) > svg {
+  opacity: 0.5;
+}
+
+/* Keep native keyboard navigation and the fallback on older webviews. */
+@supports (appearance: base-select) {
+  .select-wrap .select-input,
+  .select-wrap .select-input::picker(select) {
+    appearance: base-select;
+  }
+
+  .select-wrap select::picker-icon {
+    display: none;
+  }
+
+  .select-wrap:has(:open)::after {
+    transform: translateY(-20%) rotate(225deg);
+  }
+
+  .select-wrap select::picker(select) {
+    width: anchor-size(width);
+    max-height: min(280px, 40vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-block: var(--space-1);
+    padding: var(--space-1);
+    background: var(--surface-raised);
+    color: var(--ink-soft);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+
+  .select-wrap option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 38px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    font: 600 12.5px/1.4 var(--font-ui);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .select-wrap option + option {
+    margin-top: var(--space-1);
+  }
+
+  .select-wrap option::checkmark {
+    flex: none;
+    order: 1;
+    margin-left: auto;
+  }
+
+  .select-wrap option:hover,
+  .select-wrap option:focus-visible {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  .select-wrap option:checked {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
 }
 
 .select-wrap--narrow {
@@ -723,8 +826,8 @@
   justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
+  min-height: 38px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -1692,13 +1795,7 @@ html[data-rendering="software"] .sidebar-backdrop {
 }
 
 .history-filter .select-input {
-  height: 32px;
-  font-size: 12px;
-  font-weight: 650;
-  background: transparent;
-  border-color: transparent;
-  color: var(--ink-soft);
-  text-overflow: ellipsis;
+  height: 34px;
 }
 
 .history-filter .select-input:hover {

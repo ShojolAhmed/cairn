@@ -6,14 +6,14 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { MoreHorizontal, PanelLeftClose, Plus, Search, Settings2, X } from "lucide-react";
+import { MessageSquareText, MoreHorizontal, PanelLeftClose, Plus, Search, Settings2, X } from "lucide-react";
 import { cx, historyGroup, modKeyLabel, type HistoryGroup, shortcutLabel } from "../lib/format";
 import { isProviderReady } from "../lib/providers";
 import { api } from "../lib/api";
 import { useCairn } from "../store/useCairn";
 import type { ConversationSummary } from "../types";
 import { CairnMark } from "./Brand";
-import { Kbd } from "./Primitives";
+import { Kbd, Select } from "./Primitives";
 
 const GROUP_ORDER: HistoryGroup[] = [
   "Pinned",
@@ -59,10 +59,13 @@ export function Sidebar() {
     return () => window.clearTimeout(timer);
   }, [searchFocusTick]);
 
-  const [filter, setFilter] = useState("");
+  const [chosenFilter, setFilter] = useState("");
   const tags = Array.from(
     new Set(conversations.flatMap((c) => c.tags.split(",")).filter(Boolean)),
   ).sort();
+  const filter = chosenFilter.startsWith("#") && !tags.includes(chosenFilter.slice(1))
+    ? ""
+    : chosenFilter;
   const archived = conversations.filter((c) => c.archived);
   const requestConfirm = useCairn((s) => s.requestConfirm);
   const [hits, setHits] = useState<Set<string> | null>(null);
@@ -237,22 +240,17 @@ export function Sidebar() {
           </div>
 
           <div className="history-filter">
-            <div className="select-wrap">
-              <select
-                className="select-input"
-                aria-label="History filter"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                <option value="">Conversations</option>
-                <option value="archive">Archive ({archived.length})</option>
-                {tags.map((tag) => (
-                  <option key={tag} value={"#" + tag}>
-                    #{tag}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select
+              label="History filter"
+              icon={<MessageSquareText size={15} aria-hidden="true" />}
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "", label: "Conversations" },
+                { value: "archive", label: `Archive (${archived.length})` },
+                ...tags.map((tag) => ({ value: "#" + tag, label: "#" + tag })),
+              ]}
+            />
             {filter === "archive" && archived.length > 0 && (
               <button
                 className="btn btn--sm btn--danger-outline"
