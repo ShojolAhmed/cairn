@@ -66,11 +66,12 @@ export function RenameDialog() {
       backdropClassName="modal-backdrop--top"
       initialFocus="first-input"
     >
-      <DialogTopbar label="Close conversation organizer" onClose={close} disabled={saving} />
-      <form id="organize-chat" className="dialog-body" onSubmit={(event) => void submit(event)}>
+      <DialogTopbar label="Close conversation organizer" onClose={close} disabled={saving}>
         <h2 id="rename-title" className="dialog-title">
           Organize conversation
         </h2>
+      </DialogTopbar>
+      <form id="organize-chat" className="dialog-body" onSubmit={(event) => void submit(event)}>
         <div className="dialog-field">
           <label className="field-label" htmlFor="rename-input">
             Title

@@ -4,14 +4,16 @@ import { createPortal } from "react-dom";
 import { cx } from "../lib/format";
 
 interface DialogTopbarProps {
+  children?: ReactNode;
   label: string;
   onClose: () => void;
   disabled?: boolean;
 }
 
-export function DialogTopbar({ label, onClose, disabled }: DialogTopbarProps) {
+export function DialogTopbar({ children, label, onClose, disabled }: DialogTopbarProps) {
   return (
-    <div className="dialog-topbar">
+    <header className={children ? "dialog-header" : "dialog-topbar"}>
+      {children}
       <button
         type="button"
         className="icon-btn icon-btn--md icon-btn--ghost"
@@ -22,7 +24,7 @@ export function DialogTopbar({ label, onClose, disabled }: DialogTopbarProps) {
       >
         <X size={18} />
       </button>
-    </div>
+    </header>
   );
 }
 

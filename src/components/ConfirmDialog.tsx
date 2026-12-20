@@ -30,8 +30,7 @@ export function ConfirmDialog() {
       className="dialog-panel confirm-dialog"
       backdropClassName="modal-backdrop--top"
     >
-      <DialogTopbar label="Close confirmation" onClose={closeConfirm} />
-      <div className="dialog-body">
+      <DialogTopbar label="Close confirmation" onClose={closeConfirm}>
         <div className="confirm-dialog__body">
           <span className={`confirm-dialog__icon ${danger ? "is-danger" : ""}`} aria-hidden="true">
             <TriangleAlert size={20} />
@@ -43,7 +42,7 @@ export function ConfirmDialog() {
             <p className="confirm-dialog__copy">{confirm.body}</p>
           </div>
         </div>
-      </div>
+      </DialogTopbar>
       <footer className="dialog-footer">
         <button type="button" className="btn btn--secondary" onClick={closeConfirm} autoFocus>
           {confirm.cancelLabel ?? "Cancel"}

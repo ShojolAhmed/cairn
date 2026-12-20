@@ -68,11 +68,12 @@ export function PromptLibrary({ draft }: { draft: string }) {
           label="Close prompt library"
           disabled={busy}
           onClose={() => setOpen(false)}
-        />
-        <div className="dialog-body">
+        >
           <h2 className="dialog-title" id="prompt-heading">
             Prompt library
           </h2>
+        </DialogTopbar>
+        <div className="dialog-body">
           {prompts.length > 0 && (
             <div className="prompt-library__picker">
               <Select
