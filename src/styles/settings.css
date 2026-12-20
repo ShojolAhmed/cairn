@@ -13,9 +13,6 @@
   max-width: none;
   max-height: none;
   padding: 0;
-  /* Concentric corners: the 32px close button (8px radius) is inset 8px from
-     the top and right edges, so 8px + 8px = the 16px outer radius. */
-  border-radius: var(--radius-xl);
   overflow: hidden;
   background: var(--surface-raised);
 }

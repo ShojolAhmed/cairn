@@ -1327,7 +1327,8 @@ html[data-rendering="software"] .sidebar-backdrop {
   max-height: calc(100vh - 32px);
   background: var(--surface-raised);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-3xl);
+  /* Concentric with the 8px close-button radius and 8px inset. */
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   outline: none;
   animation: modal-in 0.24s var(--ease) both;
@@ -1344,10 +1345,40 @@ html[data-rendering="software"] .sidebar-backdrop {
   background: var(--surface-raised);
 }
 
-.confirm-dialog,
-.rename-dialog {
+.dialog-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(516px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--titlebar-h) - var(--space-8));
+  overflow: hidden;
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-6);
+}
+
+.dialog-body > * {
+  flex: none;
+}
+
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--line);
+}
+
+.confirm-dialog {
   width: min(432px, calc(100vw - 32px));
-  padding: var(--space-5);
 }
 
 .confirm-dialog__body {
@@ -1375,14 +1406,9 @@ html[data-rendering="software"] .sidebar-backdrop {
   border-color: var(--danger-border);
 }
 
-.confirm-dialog__title {
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  color: var(--ink);
-  margin: var(--space-1) 0 0;
+.confirm-dialog__body > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .confirm-dialog__copy {
@@ -1392,13 +1418,6 @@ html[data-rendering="software"] .sidebar-backdrop {
   color: var(--muted);
 }
 
-.confirm-dialog__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
 .dialog-title {
   font-family: var(--font-display);
   font-size: 23px;
@@ -1406,28 +1425,6 @@ html[data-rendering="software"] .sidebar-backdrop {
   letter-spacing: -0.015em;
   line-height: 1.2;
   margin: 0;
-}
-
-.dialog-copy {
-  margin: var(--space-1) 0 var(--space-4);
-  font-size: 12.6px;
-  line-height: 1.55;
-  color: var(--muted);
-}
-
-.rename-dialog .field-label {
-  margin-bottom: var(--space-2);
-}
-
-.rename-dialog .field-error {
-  margin-top: var(--space-2);
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
 }
 
 /* --------------------------------------------------------------------------
@@ -1554,11 +1551,6 @@ html[data-rendering="software"] .sidebar-backdrop {
   .model-trigger {
     max-width: 58vw;
   }
-
-  .confirm-dialog,
-  .rename-dialog {
-    padding: var(--space-4);
-  }
 }
 
 /* Bound previews and dialog height at compact logical window sizes. */
@@ -1644,10 +1636,6 @@ html[data-rendering="software"] .sidebar-backdrop {
   color: var(--subtle);
   font-variant-numeric: tabular-nums;
 }
-.rename-dialog {
-  max-height: calc(100vh - 88px);
-  overflow-y: auto;
-}
 .composer__box { container-type: inline-size; }
 @container (max-width: 570px) {
   .composer__controls .composer__hint { display: none; }
@@ -1672,43 +1660,11 @@ html[data-rendering="software"] .sidebar-backdrop {
   margin-top: var(--space-1);
 }
 
-.rename-dialog .text-input + .field-label,
-.rename-dialog .dialog-switch {
-  margin-top: var(--space-4);
-}
-
-.rename-dialog .dialog-switch .field-label {
-  margin: 0;
-}
-
-.prompt-library {
-  display: flex;
-  flex-direction: column;
-  width: min(516px, calc(100vw - 32px));
-  /* Match Settings: 8px close-button radius plus its 8px inset. */
-  border-radius: var(--radius-xl);
-  max-height: calc(100dvh - var(--titlebar-h) - var(--space-8));
-  overflow: hidden;
-}
-
 .prompt-library__picker,
-.prompt-library__footer,
 .prompt-library__actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.prompt-library__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  overflow-y: auto;
-  padding: var(--space-5) var(--space-6);
-}
-
-.prompt-library__body > * {
-  flex: none;
 }
 
 .prompt-library__picker .select-wrap,
@@ -1720,14 +1676,6 @@ html[data-rendering="software"] .sidebar-backdrop {
 .prompt-library__picker .btn { height: 38px; }
 .prompt-library .text-area {
   height: clamp(110px, 22vh, 180px);
-}
-
-.prompt-library__footer {
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  padding: var(--space-4) var(--space-6);
-  background: var(--surface-subtle);
-  border-top: 1px solid var(--line);
 }
 
 .prompt-library__actions {

@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { toErrorPayload } from "../lib/errors";
 import { useCairn } from "../store/useCairn";
-import { Modal } from "./Modal";
+import { DialogTopbar, Modal } from "./Modal";
 
 export function ConfirmDialog() {
   const confirm = useCairn((state) => state.confirm);
@@ -27,21 +27,24 @@ export function ConfirmDialog() {
       open
       onClose={closeConfirm}
       labelledBy="confirm-title"
-      className="confirm-dialog"
+      className="dialog-panel confirm-dialog"
       backdropClassName="modal-backdrop--top"
     >
-      <div className="confirm-dialog__body">
-        <span className={`confirm-dialog__icon ${danger ? "is-danger" : ""}`} aria-hidden="true">
-          <TriangleAlert size={20} />
-        </span>
-        <div>
-          <h2 id="confirm-title" className="confirm-dialog__title">
-            {confirm.title}
-          </h2>
-          <p className="confirm-dialog__copy">{confirm.body}</p>
+      <DialogTopbar label="Close confirmation" onClose={closeConfirm} />
+      <div className="dialog-body">
+        <div className="confirm-dialog__body">
+          <span className={`confirm-dialog__icon ${danger ? "is-danger" : ""}`} aria-hidden="true">
+            <TriangleAlert size={20} />
+          </span>
+          <div>
+            <h2 id="confirm-title" className="dialog-title">
+              {confirm.title}
+            </h2>
+            <p className="confirm-dialog__copy">{confirm.body}</p>
+          </div>
         </div>
       </div>
-      <div className="confirm-dialog__actions">
+      <footer className="dialog-footer">
         <button type="button" className="btn btn--secondary" onClick={closeConfirm} autoFocus>
           {confirm.cancelLabel ?? "Cancel"}
         </button>
@@ -52,7 +55,7 @@ export function ConfirmDialog() {
         >
           {confirm.confirmLabel}
         </button>
-      </div>
+      </footer>
     </Modal>
   );
 }

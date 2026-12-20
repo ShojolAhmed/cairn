@@ -1,6 +1,30 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cx } from "../lib/format";
+
+interface DialogTopbarProps {
+  label: string;
+  onClose: () => void;
+  disabled?: boolean;
+}
+
+export function DialogTopbar({ label, onClose, disabled }: DialogTopbarProps) {
+  return (
+    <div className="dialog-topbar">
+      <button
+        type="button"
+        className="icon-btn icon-btn--md icon-btn--ghost"
+        aria-label={label}
+        title={`${label} (Esc)`}
+        disabled={disabled}
+        onClick={onClose}
+      >
+        <X size={18} />
+      </button>
+    </div>
+  );
+}
 
 interface ModalProps {
   open: boolean;

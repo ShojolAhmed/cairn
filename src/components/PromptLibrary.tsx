@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Switch, Spinner } from "./Primitives";
-import { BookOpen, X, Trash2, Plus } from "lucide-react";
+import { BookOpen, Trash2, Plus } from "lucide-react";
 import { useCairn } from "../store/useCairn";
-import { Modal } from "./Modal";
+import { DialogTopbar, Modal } from "./Modal";
 
 const empty = { title: "", body: "", system: false };
 
@@ -61,20 +61,15 @@ export function PromptLibrary({ draft }: { draft: string }) {
       <Modal
         open={open}
         onClose={() => !busy && setOpen(false)}
-        className="prompt-library"
+        className="dialog-panel prompt-library"
         labelledBy="prompt-heading"
       >
-        <div className="dialog-topbar">
-          <button
-            className="icon-btn icon-btn--md icon-btn--ghost"
-            aria-label="Close prompt library"
-            disabled={busy}
-            onClick={() => setOpen(false)}
-          >
-            <X size={17} />
-          </button>
-        </div>
-        <div className="prompt-library__body">
+        <DialogTopbar
+          label="Close prompt library"
+          disabled={busy}
+          onClose={() => setOpen(false)}
+        />
+        <div className="dialog-body">
           <h2 className="dialog-title" id="prompt-heading">
             Prompt library
           </h2>
@@ -163,7 +158,7 @@ export function PromptLibrary({ draft }: { draft: string }) {
             />
           </div>
         </div>
-        <footer className="prompt-library__footer">
+        <footer className="dialog-footer">
           {index >= 0 && (
             <button
               className="btn btn--sm btn--danger-outline"
