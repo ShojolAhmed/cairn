@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowUp, Square, Paperclip, X } from "lucide-react";
-import { api } from "../lib/api";
+import type { useAttachments } from "./useAttachments";
 import { modKeyLabel } from "../lib/format";
 import { NEW_KEY, useCairn } from "../store/useCairn";
 import { AttachmentPreview } from "./AttachmentPreview";
@@ -9,51 +9,15 @@ import { ModelPicker } from "./ModelPicker";
 import { Kbd, Spinner } from "./Primitives";
 
 interface ComposerProps {
+  attachments: ReturnType<typeof useAttachments>;
   onOwnMessage: () => void;
 }
 
-export function Composer({ onOwnMessage }: ComposerProps) {
+export function Composer({ onOwnMessage, attachments }: ComposerProps) {
   const activeConversationId = useCairn((state) => state.activeConversationId);
   const draftKey = activeConversationId ?? NEW_KEY;
-  const files = useCairn((s) => s.files[draftKey]);
-  const [reading, setReading] = useState(false);
-  const job = useRef<string | null>(null);
+  const { files, reading, attach, cancel } = attachments;
   const picker = useRef<HTMLInputElement>(null);
-  async function attach(file: File) {
-    const id = crypto.randomUUID();
-    job.current = id;
-    setReading(true);
-    try {
-      if ((files?.length ?? 0) >= 4 || file.size > 10000000)
-        throw Error("Choose up to four files, each under 10 MB.");
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = () => reject(Error("Cannot read file."));
-        reader.readAsDataURL(file);
-      });
-      if (job.current !== id) return;
-      if (data.length + (files ?? []).reduce((n, f) => n + f.data.length, 0) > 16000000)
-        throw Error("Keep combined files within 12 MB.");
-      const prepared = await api.previewFile(id, { name: file.name, mime: file.type, data });
-      if (job.current !== id) return;
-      useCairn.setState((s) => ({
-        files: { ...s.files, [draftKey]: [...(s.files[draftKey] ?? []), prepared] },
-      }));
-    } catch (error) {
-      if (job.current !== id) return;
-      useCairn.getState().pushToast({
-        tone: "error",
-        title: "Could not attach",
-        message: (error as Error).message ?? String(error),
-      });
-    } finally {
-      if (job.current === id) {
-        job.current = null;
-        setReading(false);
-      }
-    }
-  }
   const draft = useCairn((state) => state.drafts[draftKey] ?? "");
   const loadingConversationId = useCairn((state) => state.loadingConversationId);
   const activeStream = useCairn((state) =>
@@ -148,11 +112,12 @@ export function Composer({ onOwnMessage }: ComposerProps) {
           hidden
           ref={picker}
           type="file"
+          multiple
           accept="image/png,image/jpeg,image/webp,.docx,.pdf,.txt,.md,.markdown"
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const selected = Array.from(e.target.files ?? []);
             e.target.value = "";
-            if (file) void attach(file);
+            void attach(selected);
           }}
         />
         {!!files?.length && (
@@ -198,16 +163,10 @@ export function Composer({ onOwnMessage }: ComposerProps) {
             <button
               type="button"
               className="icon-btn icon-btn--md icon-btn--ghost"
-              title={reading ? "Cancel preview" : "Attach image or document"}
+              title={reading ? "Cancel preview" : "Attach files or drop them into the chat"}
               aria-label={reading ? "Cancel preview" : "Attach image or document"}
-              disabled={starting}
-              onClick={() => {
-                if (job.current) {
-                  void api.cancelPreview(job.current).catch(() => undefined);
-                  job.current = null;
-                  setReading(false);
-                } else picker.current?.click();
-              }}
+              disabled={!reading && (starting || isLoadingConversation)}
+              onClick={() => (reading ? cancel() : picker.current?.click())}
             >
               {reading ? <Spinner size={15} /> : <Paperclip size={16} />}
             </button>

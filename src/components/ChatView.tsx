@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, Files } from "lucide-react";
 import { cx } from "../lib/format";
 import { useCairn } from "../store/useCairn";
+import { useAttachments } from "./useAttachments";
 import { Composer } from "./Composer";
 import { EmptyState } from "./EmptyState";
 import { MessageList } from "./MessageList";
@@ -17,6 +18,8 @@ export function ChatView() {
     state.activeConversationId ? Boolean(state.activeStreams[state.activeConversationId]) : false,
   );
 
+  const chatRef = useRef<HTMLElement>(null);
+  const attachments = useAttachments(chatRef);
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
@@ -62,7 +65,18 @@ export function ChatView() {
   const showJump = Boolean(detail) && !atBottom;
 
   return (
-    <section className="chat-view" aria-label="Conversation">
+    <section ref={chatRef} className="chat-view" aria-label="Conversation">
+      {attachments.dragging && (
+        <div className="file-drop" role="status">
+          <div className="file-drop__card">
+            <Files size={26} aria-hidden="true" />
+            <strong>{attachments.blocked ?? "Drop files to attach"}</strong>
+            {!attachments.blocked && (
+              <span>Images or documents · Up to 4 files per message</span>
+            )}
+          </div>
+        </div>
+      )}
       <div
         className={cx("chat-scroll-frame", !hasConversation && "chat-scroll-frame--empty")}
       >
@@ -100,7 +114,7 @@ export function ChatView() {
             <span>{streaming ? "New reply arriving · Jump to latest" : "Jump to latest"}</span>
           </button>
         )}
-        <Composer onOwnMessage={() => scrollToLatest(false)} />
+        <Composer attachments={attachments} onOwnMessage={() => scrollToLatest(false)} />
       </div>
     </section>
   );

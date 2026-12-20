@@ -1686,6 +1686,41 @@ html[data-rendering="software"] .sidebar-backdrop {
   }
 }
 
+/* File drops */
+.file-drop {
+  position: absolute;
+  inset: var(--space-4);
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: var(--radius-xl);
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--surface-raised) 86%, transparent);
+}
+
+.file-drop__card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  margin: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.file-drop__card svg { color: var(--accent); }
+
+.file-drop__card strong {
+  color: var(--ink);
+  font: 600 23px/1.2 var(--font-display);
+}
+
 /* Bound previews and dialog height at compact logical window sizes. */
 .attachment-list {
   display: flex;

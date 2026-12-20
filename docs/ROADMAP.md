@@ -44,6 +44,8 @@ These extend the decisions in [DECISIONS.md](DECISIONS.md) and
 
 ## Phase 2 — Richer conversations (implemented on the phase branch, verification ongoing)
 
+- [x] Drag images and documents into chat or select multiple files with the
+  paperclip. Both paths share cancellable previews and attachment limits.
 - [x] PNG, JPEG and WebP attachments with model checks, size limits and
   protocol-specific encoding. Custom vision model recognition is limited.
 - [x] Preview and extract UTF-8 text, Markdown, PDF and Word DOCX body text.
@@ -57,7 +59,7 @@ These extend the decisions in [DECISIONS.md](DECISIONS.md) and
 - [x] Incremental reply estimates and provider-reported usage where available.
 
 Remaining verification includes live provider compatibility, end-to-end file
-downloads and broader Windows scaling checks. See [Phase 2 notes](PHASE2.md).
+downloads, Explorer drag-and-drop and multi-monitor DPI transitions. See [Phase 2 notes](PHASE2.md).
 
 ## Phase 3 — Tools & integrations (planned)
 

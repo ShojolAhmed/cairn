@@ -25,7 +25,11 @@
 
 ## Files and usage
 
-The paperclip accepts four files per turn, 10 MB each and 12 MB combined.
+Drop files anywhere in the chat area or select multiple files with the paperclip.
+The draft accepts up to four files per turn, 10 MB each and 12 MB combined.
+The batch appears after every preview succeeds. Cancelling, switching chats or
+a rejected file discards the pending batch and preserves earlier attachments.
+Dropping files never sends a message. The sidebar and dialogs ignore file drops.
 Click the busy preview control to cancel. PDF page and DOCX XML processing check
 cancellation between units of work. An active decoder call can finish first.
 The app validates files again on send. Documents send extracted text to the
@@ -68,6 +72,28 @@ and `npm run tauri build -- --debug --no-bundle`.
 Tests include mock streaming, protocol fixtures, a populated v1 upgrade,
 reopening the migrated database, FTS updates, branches, attachment validation,
 DOCX decoding and JSON round trips. An isolated Windows build was inspected
-at forced WebView2 scale factors of 1.25 and 1.5 for the sidebar, composer
-and prompt library. Live providers, full file-picker/download flows and a
-multi-monitor Windows DPI transition remain unverified.
+at forced WebView2 scale factors of 1, 1.25 and 1.5 for the sidebar, composer,
+prompt library and file drops. Live providers, a physical drag from Explorer,
+full file-picker/download flows and a multi-monitor DPI transition remain unverified.
+
+### File drop smoke test
+
+The main webview disables Tauri's native path-based drop handler so Windows
+delivers HTML file events. This requires no filesystem permission. The test
+uses synthetic drag events with real files, FileReader and Rust previews. It
+checks cancellation, rejected batches, mixed PNG and Markdown previews, file
+limits, outside drops, text dragging and overlay placement.
+
+Run these commands from the repository root in PowerShell 7. The test script
+is included only in a separate build with its own app data. Close the test
+window after each run and repeat the last two lines with 1.25 and 1.5.
+A passing run displays PASS and a button to inspect the attachment previews.
+
+```powershell
+npm run build
+node -e "const fs=require('node:fs');fs.cpSync('dist','target/drop-ui',{recursive:true});fs.copyFileSync('tests/file-drop.js','target/drop-ui/file-drop.js');fs.appendFileSync('target/drop-ui/index.html','<script type=module src=/file-drop.js></script>')"
+$env:CARGO_TARGET_DIR = "$PWD/target/layout-preview"
+npm run tauri build -- --debug --no-bundle --config '{"identifier":"dev.cairn.dropdownpreview","build":{"beforeBuildCommand":"","frontendDist":"../target/drop-ui"}}'
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-gpu --force-device-scale-factor=1'
+Start-Process ./target/layout-preview/debug/cairn-desktop.exe
+```
