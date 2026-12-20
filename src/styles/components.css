@@ -1458,7 +1458,8 @@ html[data-rendering="software"] .sidebar-backdrop {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-5) var(--space-6) var(--space-4);
+  /* The 32px controls have about 8px of inset above their visible content. */
+  padding: var(--space-4) var(--space-6);
 }
 
 .dialog-header .icon-btn {
@@ -1469,6 +1470,7 @@ html[data-rendering="software"] .sidebar-backdrop {
 .confirm-dialog .dialog-header {
   flex-shrink: 1;
   align-items: flex-start;
+  padding-left: var(--space-4);
   padding-bottom: var(--space-5);
   overflow-y: auto;
 }
@@ -1539,10 +1541,6 @@ html[data-rendering="software"] .sidebar-backdrop {
   overflow-wrap: anywhere;
 }
 
-.confirm-dialog .dialog-title {
-  padding-top: var(--space-1);
-}
-
 .confirm-dialog__copy {
   margin: var(--space-2) 0 0;
   font-size: 12.8px;
@@ -1551,11 +1549,14 @@ html[data-rendering="software"] .sidebar-backdrop {
 }
 
 .dialog-title {
+  /* Newsreader's ink sits slightly above the center of its line box. */
+  position: relative;
+  top: 2px;
   font-family: var(--font-display);
   font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  line-height: 1.2;
+  line-height: 32px;
   margin: 0;
 }
 
