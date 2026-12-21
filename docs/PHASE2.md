@@ -26,7 +26,15 @@
 ## Files and usage
 
 Drop files anywhere in the chat area or select multiple files with the paperclip.
-The draft accepts up to four files per turn, 10 MB each and 12 MB combined.
+In **Settings → General → Attachment limits**, set the size per image and
+per document (1–20 MB each), combined size (1–24 MB), number of files (1–8)
+and longest image side (1–4096 pixels). Choose **Save limits** to apply edits
+or restored defaults. Defaults are 10 MB per file, 12 MB combined, four files
+and 4096 pixels. MB uses 1,000,000 bytes before base64 encoding.
+The combined limit must accommodate either individual limit. New settings
+apply when attaching and sending. Saved messages remain readable and imports
+use the fixed safety ceilings. Settings are stored in the existing SQLite
+preferences row. Older rows automatically receive the defaults.
 The batch appears after every preview succeeds. Cancelling, switching chats or
 a rejected file discards the pending batch and preserves earlier attachments.
 Dropping files never sends a message. The sidebar and dialogs ignore file drops.
@@ -35,9 +43,12 @@ cancellation between units of work. An active decoder call can finish first.
 The app validates files again on send. Documents send extracted text to the
 selected provider. Images are sent as image parts, including on history replay.
 
-- PNG, JPEG and WebP have a 4096 pixel limit per side. The Anthropic adapter
-  path enforces a 5 MB image limit. Total image data in replayed history is
-  capped at 16 MB after base64 encoding. Vision eligibility uses model name
+- PNG, JPEG and WebP use the smaller of the saved image limit and Cairn’s
+  adapter budget. Per-image and complete history budgets respectively are
+  5 and 24 MB for Anthropic Messages, 12 and 12 MB for Gemini and 20 and
+  24 MB for OpenAI-compatible endpoints. These are local limits for inline
+  uploads, including custom endpoints. History includes the current turn.
+  Changing a provider rechecks history at send time. Vision eligibility uses model name
   prefixes, so a custom alias can be rejected and a gateway may still reject a
   recognized name. Provider-specific limits can be lower.
 - UTF-8 TXT, Markdown, text PDFs up to 100 pages and DOCX main-body XML up to

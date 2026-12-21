@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { api } from "../lib/api";
 import { prepareBatch } from "../lib/attachmentBatch";
-import { NEW_KEY, useCairn } from "../store/useCairn";
+import { chatSelection, NEW_KEY, useCairn } from "../store/useCairn";
 
 export function useAttachments(chat: RefObject<HTMLElement | null>) {
   const key = useCairn((s) => s.activeConversationId ?? NEW_KEY);
   const files = useCairn((s) => s.files[key]);
+  const limits = useCairn((s) => s.settings.attachmentLimits);
   const starting = useCairn((s) => s.starting);
   const loading = useCairn((s) => s.loadingConversationId === key);
   const [reading, setReading] = useState(false);
@@ -17,7 +18,7 @@ export function useAttachments(chat: RefObject<HTMLElement | null>) {
       ? "Sending message…"
       : loading
         ? "Opening conversation…"
-        : files?.length >= 4
+        : files?.length >= limits.maxFiles
           ? "Remove a file to attach another"
           : null;
 
@@ -37,7 +38,12 @@ export function useAttachments(chat: RefObject<HTMLElement | null>) {
     setReading(true);
     try {
       if (blocked) throw Error(blocked);
-      const prepared = await prepareBatch(selected, files ?? [], async (file) => {
+      const state = useCairn.getState();
+      const provider = chatSelection(state)?.provider;
+      const budget = provider && state.attachmentPolicy
+        ? { name: provider.name, ...state.attachmentPolicy.imageBudgets[provider.format] }
+        : undefined;
+      const prepared = await prepareBatch(selected, files ?? [], limits, budget, async (file) => {
         const id = crypto.randomUUID();
         const stop = () => void api.cancelPreview(id).catch(() => undefined);
         signal.addEventListener("abort", stop);
@@ -64,7 +70,7 @@ export function useAttachments(chat: RefObject<HTMLElement | null>) {
         setReading(false);
       }
     }
-  }, [blocked, files, key]);
+  }, [blocked, files, key, limits]);
 
   useEffect(() => {
     const clear = () => setDragging(false);
@@ -106,5 +112,5 @@ export function useAttachments(chat: RefObject<HTMLElement | null>) {
     };
   }, [chat, attach, blocked]);
 
-  return { files, reading, attach, cancel, dragging, blocked };
+  return { files, reading, attach, cancel, dragging, blocked, maxFiles: limits.maxFiles };
 }

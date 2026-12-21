@@ -488,6 +488,23 @@
   border-color: var(--accent-border);
 }
 
+.attachment-limits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.attachment-limits > div {
+  display: grid;
+  align-content: end;
+  grid-column: span 2;
+  gap: var(--space-1);
+}
+
+.attachment-limits > div:nth-child(n + 4) { grid-column: span 3; }
+.attachment-limits input { min-width: 0; }
+
 .prompt-footer {
   display: flex;
   align-items: center;

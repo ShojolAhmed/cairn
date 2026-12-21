@@ -86,7 +86,12 @@ impl AppService {
             }
             jobs.insert(id.clone(), token.clone());
         }
-        let result = crate::media::prepare_with_cancel(vec![file], token).await;
+        // Register before awaiting SQLite so cancellation during lookup is observed.
+        let result = async {
+            let limits = self.db.load_settings().await?.attachment_limits;
+            crate::media::prepare_with_cancel(vec![file], limits, token).await
+        }
+        .await;
         self.previews
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -177,7 +182,11 @@ impl AppService {
                 if m.role != crate::Role::User {
                     return Err(invalid());
                 }
-                m.attachments = crate::media::prepare(std::mem::take(&mut m.attachments)).await?;
+                m.attachments = crate::media::prepare(
+                    std::mem::take(&mut m.attachments),
+                    crate::AttachmentLimits::MAX,
+                )
+                .await?;
             }
         }
         self.db.import_detail(detail).await

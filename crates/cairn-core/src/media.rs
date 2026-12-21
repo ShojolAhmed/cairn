@@ -1,25 +1,66 @@
 use crate::{
     error::{AppError, AppResult},
-    models::Attachment,
+    models::{Attachment, AttachmentLimits},
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
-fn invalid() -> AppError {
-    AppError::Validation(
-        "Use a valid PNG, JPEG or WebP up to 10 MB and 4096 pixels per side.".into(),
-    )
-}
 use tokio_util::sync::CancellationToken;
-pub async fn prepare(files: Vec<Attachment>) -> AppResult<Vec<Attachment>> {
-    prepare_with_cancel(files, CancellationToken::new()).await
+
+impl Attachment {
+    // Account for base64 padding at exact MB boundaries.
+    pub(crate) fn byte_len(&self) -> usize {
+        let padding = self
+            .data
+            .as_bytes()
+            .iter()
+            .rev()
+            .take(2)
+            .take_while(|b| **b == b'=')
+            .count();
+        (self.data.len() / 4 * 3).saturating_sub(padding)
+    }
+}
+
+fn invalid() -> AppError {
+    AppError::Validation("Use a valid PNG, JPEG or WebP image.".into())
+}
+pub async fn prepare(
+    files: Vec<Attachment>,
+    limits: AttachmentLimits,
+) -> AppResult<Vec<Attachment>> {
+    prepare_with_cancel(files, limits, CancellationToken::new()).await
 }
 pub async fn prepare_with_cancel(
     mut files: Vec<Attachment>,
+    limits: AttachmentLimits,
     token: CancellationToken,
 ) -> AppResult<Vec<Attachment>> {
-    if files.len() > 4 || files.iter().map(|f| f.data.len()).sum::<usize>() > 16_000_000 {
-        return Err(AppError::Validation(
-            "Attach up to four files totaling 12 MB.".into(),
-        ));
+    limits.validate()?;
+    if files.len() > limits.max_files {
+        return Err(AppError::Validation(format!(
+            "Attach at most {} files per message.",
+            limits.max_files
+        )));
+    }
+    let mut total = 0;
+    for file in &files {
+        let size = file.byte_len();
+        let (kind, max) = if file.mime.starts_with("image/") {
+            ("image", limits.image_mb)
+        } else {
+            ("document", limits.document_mb)
+        };
+        if size > max * 1_000_000 {
+            return Err(AppError::Validation(format!(
+                "The {kind} exceeds the {max} MB limit."
+            )));
+        }
+        total += size;
+    }
+    if total > limits.total_mb * 1_000_000 {
+        return Err(AppError::Validation(format!(
+            "Keep attachments within {} MB combined.",
+            limits.total_mb
+        )));
     }
     tokio::task::spawn_blocking(move || {
         for file in &mut files {
@@ -28,8 +69,10 @@ pub async fn prepare_with_cancel(
             }
             file.text = None;
             let bytes = STANDARD.decode(&file.data).map_err(|_| invalid())?;
-            if file.name.len() > 512 || bytes.len() > 10_000_000 {
-                return Err(invalid());
+            if file.name.len() > 512 || bytes.is_empty() {
+                return Err(AppError::Validation(
+                    "Choose a non-empty file with a name up to 512 bytes.".into(),
+                ));
             }
             if !file.mime.starts_with("image/") {
                 file.text = Some(extract_checked(&file.name, &bytes, &token)?);
@@ -44,10 +87,20 @@ pub async fn prepare_with_cancel(
             {
                 return Err(invalid());
             }
+            let side = limits.image_side;
+            let (width, height) =
+                image::ImageReader::with_format(std::io::Cursor::new(&bytes), format)
+                    .into_dimensions()
+                    .map_err(|_| invalid())?;
+            if width.max(height) > side {
+                return Err(AppError::Validation(format!(
+                    "Resize the image to at most {side} pixels per side."
+                )));
+            }
             let mut reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), format);
             let mut limits = image::Limits::default();
-            limits.max_image_width = Some(4096);
-            limits.max_image_height = Some(4096);
+            limits.max_image_width = Some(side);
+            limits.max_image_height = Some(side);
             limits.max_alloc = Some(100_000_000);
             reader.limits(limits);
             reader.decode().map_err(|_| invalid())?;
@@ -65,7 +118,9 @@ async fn rejects_forged_images() {
         mime: "image/png".into(),
         data: STANDARD.encode("bad"),
     };
-    assert!(prepare(vec![file]).await.is_err());
+    assert!(prepare(vec![file], AttachmentLimits::default())
+        .await
+        .is_err());
 }
 
 #[cfg(test)]
@@ -202,7 +257,10 @@ async fn validates_image_format_and_dimensions() {
             mime: mime.into(),
             data: STANDARD.encode(png.into_inner()),
         };
-        assert_eq!(prepare(vec![f]).await.is_ok(), valid);
+        assert_eq!(
+            prepare(vec![f], AttachmentLimits::default()).await.is_ok(),
+            valid
+        );
     }
 }
 #[test]
@@ -218,4 +276,49 @@ fn extracts_word_text_without_unpacking_files() {
         .unwrap();
     let bytes = zip.finish().unwrap().into_inner();
     assert_eq!(extract("sample.docx", &bytes).unwrap().trim(), "A & B");
+}
+
+#[tokio::test]
+async fn applies_user_limits_to_each_type_and_to_the_batch() {
+    let limits = AttachmentLimits {
+        image_mb: 1,
+        document_mb: 2,
+        total_mb: 2,
+        max_files: 2,
+        image_side: 32,
+    };
+    let file = |size, mime: &str| Attachment {
+        name: "sample.txt".into(),
+        mime: mime.into(),
+        text: None,
+        data: STANDARD.encode(vec![65u8; size]),
+    };
+    let error = |files| async move { prepare(files, limits).await.unwrap_err().to_string() };
+    assert!(error(vec![file(1_000_001, "image/png")])
+        .await
+        .contains("image exceeds"));
+    assert!(error(vec![file(2_000_001, "text/plain")])
+        .await
+        .contains("document exceeds"));
+    assert!(error(vec![
+        file(1_100_000, "text/plain"),
+        file(1_000_000, "image/png")
+    ])
+    .await
+    .contains("combined"));
+    assert!(error(vec![file(1, "text/plain"); 3])
+        .await
+        .contains("at most"));
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgb8(33, 1)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let mut image = file(1, "image/png");
+    image.data = STANDARD.encode(png.into_inner());
+    assert!(error(vec![image]).await.contains("32 pixels"));
+    assert!(
+        prepare(vec![file(2, "text/plain"); 5], AttachmentLimits::MAX)
+            .await
+            .is_ok()
+    );
 }

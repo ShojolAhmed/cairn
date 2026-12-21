@@ -905,3 +905,42 @@ async fn removing_a_model_clears_its_override() {
         .model_override
         .is_none());
 }
+
+#[test]
+fn provider_image_limits_apply_to_replay_and_ignore_document_bytes() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let mut request = ProviderRequest {
+        config: crate::providers::builtin::builtin_providers().remove(0),
+        api_key: None,
+        model: "claude-sonnet-4".into(),
+        system: String::new(),
+        messages: vec![],
+        stream: true,
+    };
+    let message = |bytes| ProviderMessage {
+        role: ProviderRole::User,
+        content: String::new(),
+        attachments: vec![crate::Attachment {
+            name: "photo.png".into(),
+            mime: "image/png".into(),
+            text: None,
+            data: STANDARD.encode(vec![0u8; bytes]),
+        }],
+    };
+    request.config.format = ProviderFormat::AnthropicMessages;
+    assert!(validate_media(&request, &[message(5_000_000)]).is_ok());
+    assert!(validate_media(&request, &[message(5_000_001)]).is_err());
+    request.config.format = ProviderFormat::Gemini;
+    request.model = "gemini-2.5-flash".into();
+    let mut history = [message(7_000_000), message(6_000_000)];
+    assert!(validate_media(&request, &history).is_err());
+    request.config.format = ProviderFormat::OpenAiChat;
+    request.model = "gpt-4o".into();
+    assert!(validate_media(&request, &history).is_ok());
+    request.model = "text-only".into();
+    assert!(validate_media(&request, &history).is_err());
+    for m in &mut history {
+        m.attachments[0].mime = "application/document".into();
+    }
+    assert!(validate_media(&request, &history).is_ok());
+}

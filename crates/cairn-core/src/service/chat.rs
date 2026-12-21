@@ -82,14 +82,21 @@ fn validate_media(request: &ProviderRequest, history: &[ProviderMessage]) -> App
             "This history contains images. Choose a supported vision model.".into(),
         ));
     }
-    let limit = match request.config.format {
-        crate::models::ProviderFormat::AnthropicMessages => 5_000_000,
-        _ => 10_000_000,
-    };
-    if images.iter().any(|a| a.data.len() * 3 / 4 > limit)
-        || images.iter().map(|a| a.data.len()).sum::<usize>() > 16_000_000
+    let budget = request.config.format.image_budget();
+    if images
+        .iter()
+        .any(|a| a.byte_len() > budget.per_image_mb * 1_000_000)
     {
-        return Err(AppError::Validation("Images exceed the provider or conversation size limit. Resize them or start a new chat.".into()));
+        return Err(AppError::Validation(format!(
+            "Cairn allows up to {} MB per image for {}. Resize the image or choose another provider.",
+            budget.per_image_mb, request.config.name
+        )));
+    }
+    if images.iter().map(|a| a.byte_len()).sum::<usize>() > budget.history_mb * 1_000_000 {
+        return Err(AppError::Validation(format!(
+            "Images in this chat exceed the {} MB history limit for {}. Start a new chat or choose another provider.",
+            budget.history_mb, request.config.name
+        )));
     }
     Ok(())
 }
@@ -233,7 +240,11 @@ impl AppService {
         }
 
         if !input.attachments.is_empty() {
-            input.attachments = crate::media::prepare(input.attachments).await?;
+            input.attachments = crate::media::prepare(
+                input.attachments,
+                self.db.load_settings().await?.attachment_limits,
+            )
+            .await?;
             if input.content.trim().is_empty() {
                 input.content = "Describe the attached files.".into();
             }

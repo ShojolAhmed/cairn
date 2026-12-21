@@ -46,6 +46,8 @@ These extend the decisions in [DECISIONS.md](DECISIONS.md) and
 
 - [x] Drag images and documents into chat or select multiple files with the
   paperclip. Both paths share cancellable previews and attachment limits.
+- [x] Configurable image and document sizes, image dimensions, file count
+  and combined size. Adapter budgets also apply to images in chat history.
 - [x] PNG, JPEG and WebP attachments with model checks, size limits and
   protocol-specific encoding. Custom vision model recognition is limited.
 - [x] Preview and extract UTF-8 text, Markdown, PDF and Word DOCX body text.

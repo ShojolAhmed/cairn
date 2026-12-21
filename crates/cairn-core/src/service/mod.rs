@@ -105,8 +105,15 @@ impl AppService {
         let settings = self.db.load_settings().await?;
         let providers = self.db.list_providers().await?;
         let conversations = self.db.list_conversations().await?;
+        use crate::models::{AttachmentLimits, ProviderFormat::*};
         Ok(BootstrapPayload {
             app: self.app_info(),
+            attachment_max: AttachmentLimits::MAX,
+            attachment_defaults: AttachmentLimits::default(),
+            image_budgets: [OpenAiChat, AnthropicMessages, Gemini]
+                .into_iter()
+                .map(|format| (format, format.image_budget()))
+                .collect(),
             settings,
             providers,
             conversations,
@@ -133,6 +140,7 @@ impl AppService {
     }
 
     pub async fn update_settings(&self, settings: AppSettings) -> AppResult<AppSettings> {
+        settings.attachment_limits.validate()?;
         if settings.prompts.len() > 100
             || settings.prompts.iter().any(|p| {
                 p.title.trim().is_empty()

@@ -7,6 +7,7 @@ import { applyTheme } from "../lib/theme";
 import type {
   AppInfo,
   AppSettings,
+  BootstrapPayload,
   ChatStartResult,
   ChatStreamEvent,
   ConversationDetail,
@@ -70,6 +71,7 @@ interface StreamState {
 const DEFAULT_SETTINGS: AppSettings = {
   theme: "system",
   sendShortcut: "enter",
+  attachmentLimits: { imageMb: 10, documentMb: 10, totalMb: 12, maxFiles: 4, imageSide: 4096 },
   prompts: [],
   systemPrompt: "",
   activeProviderId: null,
@@ -306,6 +308,7 @@ function applyStartResult(
 interface CairnState {
   phase: "loading" | "ready" | "fatal";
   bootError: ErrorPayload | null;
+  attachmentPolicy: Pick<BootstrapPayload, "attachmentMax" | "attachmentDefaults" | "imageBudgets"> | null;
   app: AppInfo | null;
   settings: AppSettings;
   providers: ProviderConfig[];
@@ -425,6 +428,7 @@ function noProviderToast(state: CairnState) {
 export const useCairn = create<CairnState>((set, get) => ({
   phase: "loading",
   bootError: null,
+  attachmentPolicy: null,
   app: null,
   settings: DEFAULT_SETTINGS,
   providers: [],
@@ -471,6 +475,11 @@ export const useCairn = create<CairnState>((set, get) => ({
       }
       set({
         phase: "ready",
+        attachmentPolicy: {
+          attachmentMax: payload.attachmentMax,
+          attachmentDefaults: payload.attachmentDefaults,
+          imageBudgets: payload.imageBudgets,
+        },
         app: payload.app,
         settings,
         providers: payload.providers,

@@ -1,21 +1,42 @@
-import type { Attachment } from "../types";
+import type { Attachment, AttachmentLimits, ImageBudget } from "../types";
 
-// Check the encoded budget before reading any file. Core verifies the bytes
+// Check the raw byte budget before reading any file. Core verifies the bytes
 // and formats during preview and revalidates the complete message on send.
 export async function prepareBatch(
   files: File[],
   existing: Attachment[],
+  limits: AttachmentLimits,
+  provider: (ImageBudget & { name: string }) | undefined,
   preview: (file: Attachment) => Promise<Attachment>,
   signal: AbortSignal,
 ) {
-  if (existing.length + files.length > 4) throw Error("Attach up to four files per message.");
-  let size = existing.reduce((total, file) => total + file.data.length, 0);
+  if (existing.length + files.length > limits.maxFiles)
+    throw Error(`The attachment limit is ${limits.maxFiles} per message.`);
+  let size = 0;
+  let images = 0;
+  function add(bytes: number, image: boolean) {
+    const max = image ? limits.imageMb : limits.documentMb;
+    if (bytes > max * 1_000_000)
+      throw Error(`The ${image ? "image" : "document"} limit is ${max} MB.`);
+    if (image) {
+      images += bytes;
+      if (provider && bytes > provider.perImageMb * 1_000_000)
+        throw Error(`Cairn allows up to ${provider.perImageMb} MB per image for ${provider.name}.`);
+    }
+    size += bytes;
+  }
+  for (const { data, mime } of existing) {
+    const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+    add(data.length / 4 * 3 - padding, mime.startsWith("image/"));
+  }
   for (const file of files) {
     if (!file.size) throw Error("Choose non-empty files instead of folders or empty files.");
-    if (file.size > 10_000_000) throw Error("Each file must be 10 MB or smaller.");
-    size += 4 * Math.ceil(file.size / 3);
+    add(file.size, file.type.startsWith("image/"));
   }
-  if (size > 16_000_000) throw Error("Keep combined files within 12 MB.");
+  if (size > limits.totalMb * 1_000_000)
+    throw Error(`Keep combined files within ${limits.totalMb} MB.`);
+  if (provider && images > provider.historyMb * 1_000_000)
+    throw Error(`Keep images within ${provider.historyMb} MB for ${provider.name}.`);
 
   const results: Attachment[] = [];
   for (const file of files) {

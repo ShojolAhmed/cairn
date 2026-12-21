@@ -4,6 +4,7 @@ import { cx, modKeyLabel, shortcutLabel } from "../../lib/format";
 import { DEFAULT_SYSTEM_PROMPT, MAX_SYSTEM_PROMPT_CHARS } from "../../lib/settings";
 import { useCairn } from "../../store/useCairn";
 import type { SendShortcut, ThemePreference } from "../../types";
+import { AttachmentSettings } from "./AttachmentSettings";
 import { Spinner } from "../Primitives";
 
 const THEME_OPTIONS: Array<{
@@ -77,7 +78,7 @@ export function GeneralPanel() {
         <h2 id="settings-heading" className="panel-title">
           General
         </h2>
-        <p className="panel-subtitle">Make Cairn feel at home. Changes here apply right away.</p>
+        <p className="panel-subtitle">Customize appearance, messaging, attachments and the system prompt.</p>
       </header>
 
       <section className="settings-section">
@@ -156,6 +157,8 @@ export function GeneralPanel() {
           })}
         </div>
       </section>
+
+      <AttachmentSettings />
 
       <section className="settings-section">
         <div className="settings-section__intro settings-section__intro--row">

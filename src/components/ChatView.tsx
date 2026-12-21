@@ -72,7 +72,10 @@ export function ChatView() {
             <Files size={26} aria-hidden="true" />
             <strong>{attachments.blocked ?? "Drop files to attach"}</strong>
             {!attachments.blocked && (
-              <span>Images or documents · Up to 4 files per message</span>
+              <span>
+                Images or documents · Up to {attachments.maxFiles}{" "}
+                {attachments.maxFiles === 1 ? "file" : "files"} per message
+              </span>
             )}
           </div>
         </div>

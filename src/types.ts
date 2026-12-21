@@ -4,8 +4,22 @@
 export type ThemePreference = "system" | "light" | "dark";
 export type SendShortcut = "enter" | "mod_enter";
 
+export interface AttachmentLimits {
+  imageMb: number;
+  documentMb: number;
+  totalMb: number;
+  maxFiles: number;
+  imageSide: number;
+}
+
+export interface ImageBudget {
+  perImageMb: number;
+  historyMb: number;
+}
+
 export interface AppSettings {
   theme: ThemePreference;
+  attachmentLimits: AttachmentLimits;
   sendShortcut: SendShortcut;
   prompts: { title: string; body: string; system: boolean }[];
   systemPrompt: string;
@@ -225,6 +239,9 @@ export type ChatStreamEvent = ChatEventBase &
   );
 
 export interface BootstrapPayload {
+  attachmentMax: AttachmentLimits;
+  attachmentDefaults: AttachmentLimits;
+  imageBudgets: Record<ProviderFormat, ImageBudget>;
   app: AppInfo;
   settings: AppSettings;
   providers: ProviderConfig[];
