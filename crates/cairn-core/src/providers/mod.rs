@@ -9,6 +9,7 @@ pub mod anthropic;
 pub mod builtin;
 pub mod gemini;
 pub mod http;
+pub mod limits;
 pub mod openai;
 pub mod sse;
 

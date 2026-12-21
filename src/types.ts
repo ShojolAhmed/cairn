@@ -12,9 +12,11 @@ export interface AttachmentLimits {
   imageSide: number;
 }
 
-export interface ImageBudget {
-  perImageMb: number;
-  historyMb: number;
+export interface InlineRule {
+  host: string;
+  format: ProviderFormat;
+  requestMb: number;
+  encodedImageMb: number | null;
 }
 
 export interface AppSettings {
@@ -241,7 +243,8 @@ export type ChatStreamEvent = ChatEventBase &
 export interface BootstrapPayload {
   attachmentMax: AttachmentLimits;
   attachmentDefaults: AttachmentLimits;
-  imageBudgets: Record<ProviderFormat, ImageBudget>;
+  inlineRules: InlineRule[];
+  archiveBytes: number;
   app: AppInfo;
   settings: AppSettings;
   providers: ProviderConfig[];

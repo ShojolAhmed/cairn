@@ -44,62 +44,16 @@ enum Finish {
     Failed(AppError),
 }
 
-fn validate_media(request: &ProviderRequest, history: &[ProviderMessage]) -> AppResult<()> {
-    let images: Vec<_> = history
-        .iter()
-        .flat_map(|m| &m.attachments)
-        .filter(|a| a.mime.starts_with("image/"))
-        .collect();
-    if images.is_empty() {
-        return Ok(());
-    }
-    let model = request.model.to_ascii_lowercase();
-    let name = model.rsplit('/').next().unwrap_or_default();
-    if ![
-        "gpt-4o",
-        "gpt-4.1",
-        "gpt-5",
-        "o4-mini",
-        "o3",
-        "claude-3",
-        "claude-sonnet",
-        "claude-haiku",
-        "claude-opus",
-        "gemini-1.5",
-        "gemini-2",
-        "gemini-3",
-        "llava",
-        "qwen2.5-vl",
-        "qwen3-vl",
-        "gemma3",
-    ]
-    .iter()
-    .any(|prefix| name.starts_with(prefix))
-        || name.contains("text-only")
-        || name.contains("o3-mini")
-    {
-        return Err(AppError::Validation(
-            "This history contains images. Choose a supported vision model.".into(),
-        ));
-    }
-    let budget = request.config.format.image_budget();
-    if images
-        .iter()
-        .any(|a| a.byte_len() > budget.per_image_mb * 1_000_000)
-    {
-        return Err(AppError::Validation(format!(
-            "Cairn allows up to {} MB per image for {}. Resize the image or choose another provider.",
-            budget.per_image_mb, request.config.name
-        )));
-    }
-    if images.iter().map(|a| a.byte_len()).sum::<usize>() > budget.history_mb * 1_000_000 {
-        return Err(AppError::Validation(format!(
-            "Images in this chat exceed the {} MB history limit for {}. Start a new chat or choose another provider.",
-            budget.history_mb, request.config.name
-        )));
-    }
-    Ok(())
+// Measuring JSON and inspecting image headers can be expensive for long chats.
+async fn checked_request(request: ProviderRequest) -> AppResult<ProviderRequest> {
+    tokio::task::spawn_blocking(move || {
+        crate::providers::limits::validate(&request)?;
+        Ok(request)
+    })
+    .await
+    .map_err(|e| AppError::Storage(e.to_string()))?
 }
+
 fn validate_content(raw: &str) -> AppResult<String> {
     let content = raw.trim();
     if content.is_empty() {
@@ -170,6 +124,22 @@ fn assistant_placeholder(
     }
 }
 
+// Only extracted document text is sent. Avoid copying the original file into history.
+fn provider_attachments(files: &[crate::Attachment]) -> Vec<crate::Attachment> {
+    files
+        .iter()
+        .map(|file| match &file.text {
+            None => file.clone(),
+            Some(text) => crate::Attachment {
+                name: file.name.clone(),
+                mime: file.mime.clone(),
+                text: Some(text.clone()),
+                data: String::new(),
+            },
+        })
+        .collect()
+}
+
 /// Convert stored messages into provider history. Empty assistant placeholders
 /// (failed/stopped before any text) are skipped so they never produce invalid
 /// empty content blocks.
@@ -185,7 +155,7 @@ fn messages_to_history(messages: &[Message]) -> Vec<ProviderMessage> {
                 Role::Assistant => ProviderRole::Assistant,
             };
             Some(ProviderMessage {
-                attachments: message.attachments.clone(),
+                attachments: provider_attachments(&message.attachments),
                 role,
                 content: message.content.clone(),
             })
@@ -215,7 +185,7 @@ pub fn normalize_history(messages: Vec<ProviderMessage>) -> Vec<ProviderMessage>
         match out.last_mut() {
             Some(last) if last.role == message.role => {
                 last.content.push_str("\n\n");
-                last.attachments.extend(message.attachments.clone());
+                last.attachments.extend(message.attachments);
                 last.content.push_str(message.content.trim());
             }
             _ => out.push(message),
@@ -256,39 +226,41 @@ impl AppService {
         let now = now_iso();
         let request_id = new_id();
 
-        let (conversation_id, user, assistant, summary, history) = match input.conversation_id {
+        let (conversation_id, user, assistant, summary) = match input.conversation_id {
             Some(conversation_id) => {
                 self.cancel_conversation(&conversation_id);
                 let detail = self.db.get_conversation(conversation_id.clone()).await?;
                 let mut raw = messages_to_history(&detail.messages);
                 raw.push(ProviderMessage {
-                    attachments: input.attachments.clone(),
+                    attachments: provider_attachments(&input.attachments),
                     role: ProviderRole::User,
                     content: content.clone(),
                 });
                 let history = normalize_history(raw);
-                validate_media(&request, &history)?;
+                request.messages = history;
+                request = checked_request(request).await?;
                 let mut user = user_message(&conversation_id, &content, &now);
-                user.attachments = input.attachments.clone();
+                user.attachments = input.attachments;
                 let assistant =
                     assistant_placeholder(&conversation_id, &input.provider_id, &input.model, &now);
                 let summary = self
                     .db
                     .append_turn(conversation_id.clone(), user.clone(), assistant.clone())
                     .await?;
-                (conversation_id, user, assistant, summary, history)
+                (conversation_id, user, assistant, summary)
             }
             None => {
                 let conversation_id = new_id();
                 let history = normalize_history(vec![ProviderMessage {
-                    attachments: input.attachments.clone(),
+                    attachments: provider_attachments(&input.attachments),
                     role: ProviderRole::User,
                     content: content.clone(),
                 }]);
                 let title = heuristic_title(&content);
-                validate_media(&request, &history)?;
+                request.messages = history;
+                request = checked_request(request).await?;
                 let mut user = user_message(&conversation_id, &content, &now);
-                user.attachments = input.attachments.clone();
+                user.attachments = input.attachments;
                 let assistant =
                     assistant_placeholder(&conversation_id, &input.provider_id, &input.model, &now);
                 let summary = self
@@ -300,11 +272,10 @@ impl AppService {
                         assistant.clone(),
                     )
                     .await?;
-                (conversation_id, user, assistant, summary, history)
+                (conversation_id, user, assistant, summary)
             }
         };
 
-        request.messages = history;
         self.remember_conversation(&conversation_id).await;
         Ok(self.spawn_generation(
             request_id,
@@ -350,12 +321,12 @@ impl AppService {
         }
         let mut raw = messages_to_history(&detail.messages[..index]);
         raw.push(ProviderMessage {
-            attachments: detail.messages[index].attachments.clone(),
+            attachments: provider_attachments(&detail.messages[index].attachments),
             role: ProviderRole::User,
             content: content.clone(),
         });
         request.messages = normalize_history(raw);
-        validate_media(&request, &request.messages)?;
+        request = checked_request(request).await?;
 
         let now = now_iso();
         let request_id = new_id();
@@ -430,8 +401,8 @@ impl AppService {
         let mut request = self
             .prepare_generation(&input.provider_id, &input.model)
             .await?;
-        validate_media(&request, &history)?;
         request.messages = history;
+        request = checked_request(request).await?;
 
         let now = now_iso();
         let request_id = new_id();

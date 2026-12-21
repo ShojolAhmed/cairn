@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, RotateCcw, Save } from "lucide-react";
+import { inlineRule } from "../../lib/attachmentBatch";
 import { chatSelection, useCairn } from "../../store/useCairn";
 import type { AttachmentLimits } from "../../types";
 import { Spinner } from "../Primitives";
@@ -32,8 +33,8 @@ export function AttachmentSettings() {
   const [saved, setSaved] = useState(false);
   if (!policy) return null;
 
-  const { attachmentDefaults, attachmentMax, imageBudgets } = policy;
-  const budget = provider && imageBudgets[provider.format];
+  const { attachmentDefaults, attachmentMax, inlineRules } = policy;
+  const rule = inlineRule(provider, inlineRules);
   const next = { ...limits };
   for (const [key] of fields) next[key] = Number(draft[key]);
   const invalid = fields.find(([key]) =>
@@ -68,7 +69,7 @@ export function AttachmentSettings() {
       <div className="settings-section__intro settings-section__intro--row">
         <div>
           <h3 className="settings-section__title">Attachment limits</h3>
-          <p className="settings-section__copy">Applies to new attachments in all chats.</p>
+          <p className="settings-section__copy">New attachments · Up to {attachmentMax.totalMb} MB per message in memory.</p>
         </div>
         <button
           type="button"
@@ -107,13 +108,18 @@ export function AttachmentSettings() {
       </div>
       {error ? (
         <p id="attachment-guidance" role="alert" className="field-error">{error}</p>
-      ) : budget && provider ? (
-        <p id="attachment-guidance" className="field-hint">
-          {provider.name} · Up to {Math.min(next.imageMb, budget.perImageMb)} MB per image and{" "}
-          {budget.historyMb} MB of images across the chat. Documents are sent as extracted text.
-        </p>
       ) : (
-        <p id="attachment-guidance" className="field-hint">Provider limits may reduce image sizes. Documents are sent as extracted text.</p>
+        <p id="attachment-guidance" className="field-hint">
+          {rule && provider ? (
+            <>
+              {provider.name} · {rule.requestMb} MB per request including history and encoded images.
+              {rule.encodedImageMb && ` Each encoded image must fit within ${rule.encodedImageMb} MB.`}
+            </>
+          ) : (
+            "The selected model or gateway may impose additional limits."
+          )}{" "}
+          Documents are sent as extracted text.
+        </p>
       )}
       <div className="prompt-footer">
         <div className="prompt-footer__actions">

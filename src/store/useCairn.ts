@@ -308,7 +308,10 @@ function applyStartResult(
 interface CairnState {
   phase: "loading" | "ready" | "fatal";
   bootError: ErrorPayload | null;
-  attachmentPolicy: Pick<BootstrapPayload, "attachmentMax" | "attachmentDefaults" | "imageBudgets"> | null;
+  attachmentPolicy: Pick<
+    BootstrapPayload,
+    "attachmentMax" | "attachmentDefaults" | "inlineRules" | "archiveBytes"
+  > | null;
   app: AppInfo | null;
   settings: AppSettings;
   providers: ProviderConfig[];
@@ -478,7 +481,8 @@ export const useCairn = create<CairnState>((set, get) => ({
         attachmentPolicy: {
           attachmentMax: payload.attachmentMax,
           attachmentDefaults: payload.attachmentDefaults,
-          imageBudgets: payload.imageBudgets,
+          inlineRules: payload.inlineRules,
+          archiveBytes: payload.archiveBytes,
         },
         app: payload.app,
         settings,

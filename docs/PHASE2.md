@@ -19,7 +19,8 @@
 - Under **Settings → Data & diagnostics**, select a chat to export as Markdown
   or JSON. JSON contains attachments, usage and reasoning. Treat exports as
   private. Markdown includes filenames and extracted text, omitting image bytes.
-  Import accepts Cairn v1 JSON up to 32 MiB and 10,000 messages. Imports get
+  Cairn v1 JSON transfers support up to 256 MiB. Imports accept up to
+  10,000 messages and get
   fresh IDs and use local defaults. Provider configuration, vault keys, settings,
   prompt libraries and error diagnostics are outside this format.
 
@@ -27,7 +28,7 @@
 
 Drop files anywhere in the chat area or select multiple files with the paperclip.
 In **Settings → General → Attachment limits**, set the size per image and
-per document (1–20 MB each), combined size (1–24 MB), number of files (1–8)
+per document (1–100 MB each), combined size (1–100 MB), number of files (1–8)
 and longest image side (1–4096 pixels). Choose **Save limits** to apply edits
 or restored defaults. Defaults are 10 MB per file, 12 MB combined, four files
 and 4096 pixels. MB uses 1,000,000 bytes before base64 encoding.
@@ -43,14 +44,22 @@ cancellation between units of work. An active decoder call can finish first.
 The app validates files again on send. Documents send extracted text to the
 selected provider. Images are sent as image parts, including on history replay.
 
-- PNG, JPEG and WebP use the smaller of the saved image limit and Cairn’s
-  adapter budget. Per-image and complete history budgets respectively are
-  5 and 24 MB for Anthropic Messages, 12 and 12 MB for Gemini and 20 and
-  24 MB for OpenAI-compatible endpoints. These are local limits for inline
-  uploads, including custom endpoints. History includes the current turn.
-  Changing a provider rechecks history at send time. Vision eligibility uses model name
-  prefixes, so a custom alias can be rejected and a gateway may still reject a
-  recognized name. Provider-specific limits can be lower.
+- Cairn reserves room for eight working copies in a 1 GiB planning budget
+  for in-memory transfers. This gives 128 MiB per encoded request, or 100 MB
+  of raw files in whole decimal MB after allowing for Base64 expansion.
+  Actual peak memory varies. JSON archives get twice the request budget
+  for conversation history. Larger chats can still export to Markdown.
+- PNG, JPEG and WebP images are checked again with the selected endpoint
+  and model on every send. Cairn measures the full adapter JSON including
+  instructions, escaped text and previous turns. The local budget still applies.
+  [OpenAI](https://developers.openai.com/api/docs/guides/images-vision)
+  allows 512 MB and 1,500 images. [Claude](https://platform.claude.com/docs/en/build-with-claude/vision)
+  allows 128 MB per request and 10 MB per Base64 image, with image counts
+  depending on the model. For over 20 Claude images Cairn checks a 3,000 px side.
+  [Gemini inline images](https://ai.google.dev/gemini-api/docs/image-understanding#inline-image)
+  use a 20 MB total request limit. Cairn does not upload to the Files API.
+  Known text-only models reject images locally. Custom gateways and unknown
+  model aliases can impose additional restrictions at send time.
 - UTF-8 TXT, Markdown, text PDFs up to 100 pages and DOCX main-body XML up to
   4 MB are supported. Extracted text is limited to 120 KB per file. No OCR,
   spreadsheets, slide decks, legacy binary Office formats or password entry.

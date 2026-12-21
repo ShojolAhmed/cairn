@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { useCairn } from "../../store/useCairn";
 
 export function Transfer() {
+  const archiveBytes = useCairn((s) => s.attachmentPolicy?.archiveBytes);
   const conversations = useCairn((s) => s.conversations);
   const [id, select] = useState(
     useCairn.getState().activeConversationId ?? conversations[0]?.id ?? "",
@@ -23,7 +24,8 @@ export function Transfer() {
     setStatus(file ? "Importing…" : "Preparing download…");
     try {
       if (file) {
-        if (file.size > 32 * 1024 * 1024) throw Error("Choose a JSON file up to 32 MiB.");
+        if (archiveBytes && file.size > archiveBytes)
+          throw Error(`Choose a JSON file up to ${archiveBytes / 1024 ** 2} MiB.`);
         const summary = await api.importChat(await file.text());
         useCairn.setState((s) => ({ conversations: [summary, ...s.conversations] }));
         select(summary.id);

@@ -105,15 +105,13 @@ impl AppService {
         let settings = self.db.load_settings().await?;
         let providers = self.db.list_providers().await?;
         let conversations = self.db.list_conversations().await?;
-        use crate::models::{AttachmentLimits, ProviderFormat::*};
+        use crate::models::AttachmentLimits;
         Ok(BootstrapPayload {
             app: self.app_info(),
             attachment_max: AttachmentLimits::MAX,
             attachment_defaults: AttachmentLimits::default(),
-            image_budgets: [OpenAiChat, AnthropicMessages, Gemini]
-                .into_iter()
-                .map(|format| (format, format.image_budget()))
-                .collect(),
+            inline_rules: crate::providers::limits::rules(),
+            archive_bytes: conversations::MAX_EXPORT,
             settings,
             providers,
             conversations,

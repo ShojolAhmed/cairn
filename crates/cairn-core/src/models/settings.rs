@@ -42,20 +42,29 @@ impl Default for AttachmentLimits {
 }
 
 impl AttachmentLimits {
-    // Bound allocations and keep a single encoded turn below the 32 MiB import ceiling.
+    // Inline attachments coexist in the webview, IPC, store and adapter buffers.
+    // Reserve eight encoded copies within a 1 GiB transient working-set budget.
+    pub const ENCODED_BYTES: usize = (1024 * 1024 * 1024) / 8;
+    const RAW_MB: usize = Self::ENCODED_BYTES / 4 * 3 / 1_000_000;
     pub const MAX: Self = Self {
-        image_mb: 20,
-        document_mb: 20,
-        total_mb: 24,
+        image_mb: Self::RAW_MB,
+        document_mb: Self::RAW_MB,
+        total_mb: Self::RAW_MB,
         max_files: 8,
         image_side: 4096,
     };
 
     pub fn validate(&self) -> crate::error::AppResult<()> {
         let max = Self::MAX;
+        if self.total_mb > max.total_mb {
+            return Err(crate::error::AppError::Validation(format!(
+                "The in-memory attachment budget allows up to {} MB per message.",
+                max.total_mb
+            )));
+        }
         if !(1..=max.image_mb).contains(&self.image_mb)
             || !(1..=max.document_mb).contains(&self.document_mb)
-            || !(1..=max.total_mb).contains(&self.total_mb)
+            || self.total_mb == 0
             || !(1..=max.max_files).contains(&self.max_files)
             || !(1..=max.image_side).contains(&self.image_side)
             || self.total_mb < self.document_mb.max(self.image_mb)
@@ -66,28 +75,6 @@ impl AttachmentLimits {
             ));
         }
         Ok(())
-    }
-}
-
-/// Conservative inline image budgets for each adapter, including compatible endpoints.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ImageBudget {
-    pub per_image_mb: usize,
-    pub history_mb: usize,
-}
-
-impl super::ProviderFormat {
-    pub fn image_budget(self) -> ImageBudget {
-        let (per_image_mb, history_mb) = match self {
-            Self::AnthropicMessages => (5, 24),
-            Self::Gemini => (12, 12),
-            Self::OpenAiChat => (20, 24),
-        };
-        ImageBudget {
-            per_image_mb,
-            history_mb,
-        }
     }
 }
 
@@ -153,7 +140,7 @@ mod tests {
                 ..Default::default()
             },
             AttachmentLimits {
-                document_mb: 21,
+                document_mb: AttachmentLimits::MAX.document_mb + 1,
                 ..AttachmentLimits::MAX
             },
         ] {

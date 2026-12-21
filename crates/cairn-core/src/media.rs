@@ -20,6 +20,16 @@ impl Attachment {
     }
 }
 
+pub(crate) fn longest_side(file: &Attachment) -> AppResult<u32> {
+    let bytes = STANDARD.decode(&file.data).map_err(|_| invalid())?;
+    let (w, h) = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| invalid())?
+        .into_dimensions()
+        .map_err(|_| invalid())?;
+    Ok(w.max(h))
+}
+
 fn invalid() -> AppError {
     AppError::Validation("Use a valid PNG, JPEG or WebP image.".into())
 }

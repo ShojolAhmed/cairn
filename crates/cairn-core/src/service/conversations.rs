@@ -27,7 +27,8 @@ struct Export {
     version: u32,
     detail: ConversationDetail,
 }
-const MAX_EXPORT: usize = 32 * 1024 * 1024;
+// Allow a full inline batch plus an equal amount of history and metadata.
+pub(super) const MAX_EXPORT: usize = crate::AttachmentLimits::ENCODED_BYTES * 2;
 
 impl AppService {
     pub async fn list_conversations(&self) -> AppResult<Vec<ConversationSummary>> {
@@ -121,14 +122,15 @@ impl AppService {
             return Ok(text);
         }
         tokio::task::spawn_blocking(move || {
-            let data = serde_json::to_string(&Export { version: 1, detail })
-                .map_err(|e| AppError::Storage(e.to_string()))?;
-            if data.len() > MAX_EXPORT {
-                return Err(AppError::Validation(
-                    "JSON exceeds 32 MiB. Export as Markdown instead.".into(),
-                ));
+            let archive = Export { version: 1, detail };
+            let bytes = crate::json_size(&archive)?;
+            if bytes > MAX_EXPORT {
+                return Err(AppError::Validation(format!(
+                    "JSON exceeds the {} MiB in-memory transfer budget. Export as Markdown instead.",
+                    MAX_EXPORT >> 20
+                )));
             }
-            Ok(data)
+            serde_json::to_string(&archive).map_err(|e| AppError::Storage(e.to_string()))
         })
         .await
         .map_err(|e| AppError::Storage(e.to_string()))?
@@ -136,9 +138,10 @@ impl AppService {
 
     pub async fn import_chat(&self, data: String) -> AppResult<ConversationSummary> {
         let invalid = || {
-            AppError::Validation(
-                "Choose a valid Cairn v1 conversation JSON file up to 32 MiB.".into(),
-            )
+            AppError::Validation(format!(
+                "Choose a valid Cairn v1 conversation JSON file up to {} MiB.",
+                MAX_EXPORT >> 20
+            ))
         };
         if data.len() > MAX_EXPORT {
             return Err(invalid());
@@ -283,6 +286,47 @@ mod tests {
 
     use super::*;
     use crate::secrets::MemorySecretStore;
+
+    #[tokio::test]
+    async fn large_json_round_trip_preserves_original_bytes_and_reextracts() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use std::io::{Cursor, Write};
+        let service = AppService::new_in_memory(Arc::new(MemorySecretStore::new()))
+            .await
+            .unwrap();
+        // A real Word document with a large stored media entry and a small text body.
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        zip.start_file("word/document.xml", options).unwrap();
+        zip.write_all(b"<w:document><w:p><w:r><w:t>Round trip</w:t></w:r></w:p></w:document>")
+            .unwrap();
+        zip.start_file("word/media/sample.bin", options).unwrap();
+        for _ in 0..25 {
+            zip.write_all(&vec![11; 1024 * 1024]).unwrap();
+        }
+        let bytes = zip.finish().unwrap().into_inner();
+        let expected = STANDARD.encode(&bytes);
+        drop(bytes);
+        let data = serde_json::json!({"version":1,"detail":{"conversation":{"id":"old","title":"Large","createdAt":"","updatedAt":"","archived":false,"tags":"","pinned":false,"messageCount":1,"preview":""},"messages":[{"id":"old","conversationId":"old","role":"user","content":"example","reasoning":"","status":"complete","createdAt":crate::now_iso(),"updatedAt":"","attachments":[{"name":"large.docx","mime":"application/document","data":expected,"text":"untrusted"}]}]}});
+        let archive = data.to_string();
+        drop(data);
+        assert!(archive.len() > 32 * 1024 * 1024);
+        let first = service.import_chat(archive).await.unwrap();
+        let archive = service.export_chat(first.id.clone(), false).await.unwrap();
+        assert!(archive.len() > 32 * 1024 * 1024);
+        let copy = service.import_chat(archive).await.unwrap();
+        assert_ne!(first.id, copy.id);
+        let detail = service.get_conversation(copy.id.clone()).await.unwrap();
+        let file = &detail.messages[0].attachments[0];
+        assert!(file.data == expected);
+        assert_eq!(file.text.as_ref().unwrap().trim(), "Round trip");
+        assert!(service
+            .export_chat(copy.id, true)
+            .await
+            .unwrap()
+            .contains("Round trip"));
+    }
 
     #[tokio::test]
     async fn portable_round_trip() {

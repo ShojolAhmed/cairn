@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { api } from "../lib/api";
-import { prepareBatch } from "../lib/attachmentBatch";
+import { inlineRule, prepareBatch } from "../lib/attachmentBatch";
 import { chatSelection, NEW_KEY, useCairn } from "../store/useCairn";
 
 export function useAttachments(chat: RefObject<HTMLElement | null>) {
@@ -40,9 +40,7 @@ export function useAttachments(chat: RefObject<HTMLElement | null>) {
       if (blocked) throw Error(blocked);
       const state = useCairn.getState();
       const provider = chatSelection(state)?.provider;
-      const budget = provider && state.attachmentPolicy
-        ? { name: provider.name, ...state.attachmentPolicy.imageBudgets[provider.format] }
-        : undefined;
+      const budget = inlineRule(provider, state.attachmentPolicy?.inlineRules);
       const prepared = await prepareBatch(selected, files ?? [], limits, budget, async (file) => {
         const id = crypto.randomUUID();
         const stop = () => void api.cancelPreview(id).catch(() => undefined);
