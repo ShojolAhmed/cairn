@@ -1,3 +1,4 @@
+import { version } from "../../../package.json";
 import { KeyRound, Laptop, Layers, ShieldCheck } from "lucide-react";
 import { modKeyLabel } from "../../lib/format";
 import { useCairn } from "../../store/useCairn";
@@ -45,7 +46,7 @@ export function AboutPanel() {
           </h2>
           <p className="panel-subtitle about-tagline">{app?.tagline ?? "A quieter way to think with AI."}</p>
         </div>
-        <span className="version-chip">Version {app?.version ?? "0.1.0"}</span>
+        <span className="version-chip">Version {app?.version ?? version}</span>
       </header>
 
       <p className="about-lead">
