@@ -27,6 +27,19 @@ struct Export {
     version: u32,
     detail: ConversationDetail,
 }
+
+const MAX_ARCHIVE_MESSAGES: usize = 10_000;
+
+fn validate_archive_count(count: usize) -> AppResult<()> {
+    if !(1..=MAX_ARCHIVE_MESSAGES).contains(&count) {
+        return Err(AppError::Validation(
+            "Cairn JSON requires 1 to 10,000 messages. Use Markdown for longer conversations."
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 // Allow a full inline batch plus an equal amount of history and metadata.
 pub(super) const MAX_EXPORT: usize = crate::AttachmentLimits::ENCODED_BYTES * 2;
 
@@ -121,6 +134,7 @@ impl AppService {
             }
             return Ok(text);
         }
+        validate_archive_count(detail.messages.len())?;
         tokio::task::spawn_blocking(move || {
             let archive = Export { version: 1, detail };
             let bytes = crate::json_size(&archive)?;
@@ -153,11 +167,8 @@ impl AppService {
             .await
             .map_err(|_| invalid())?
             .map_err(|_| invalid())?;
-        if version != 1
-            || detail.messages.is_empty()
-            || detail.messages.len() > 10000
-            || detail.conversation.tags.chars().count() > 240
-        {
+        validate_archive_count(detail.messages.len())?;
+        if version != 1 || detail.conversation.tags.chars().count() > 240 {
             return Err(invalid());
         }
         let c = &mut detail.conversation;
@@ -286,6 +297,14 @@ mod tests {
 
     use super::*;
     use crate::secrets::MemorySecretStore;
+
+    #[test]
+    fn json_import_and_export_share_message_bounds() {
+        assert!(validate_archive_count(0).is_err());
+        assert!(validate_archive_count(1).is_ok());
+        assert!(validate_archive_count(10_000).is_ok());
+        assert!(validate_archive_count(10_001).is_err());
+    }
 
     #[tokio::test]
     async fn large_json_round_trip_preserves_original_bytes_and_reextracts() {

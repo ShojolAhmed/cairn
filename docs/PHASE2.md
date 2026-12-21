@@ -19,8 +19,8 @@
 - Under **Settings → Data & diagnostics**, select a chat to export as Markdown
   or JSON. JSON contains attachments, usage and reasoning. Treat exports as
   private. Markdown includes filenames and extracted text, omitting image bytes.
-  Cairn v1 JSON transfers support up to 256 MiB. Imports accept up to
-  10,000 messages and get
+  Cairn v1 JSON supports 1 to 10,000 messages and up to 256 MiB in either
+  direction. Imports get
   fresh IDs and use local defaults. Provider configuration, vault keys, settings,
   prompt libraries and error diagnostics are outside this format.
 
@@ -93,8 +93,47 @@ Tests include mock streaming, protocol fixtures, a populated v1 upgrade,
 reopening the migrated database, FTS updates, branches, attachment validation,
 DOCX decoding and JSON round trips. An isolated Windows build was inspected
 at forced WebView2 scale factors of 1, 1.25 and 1.5 for the sidebar, composer,
-prompt library and file drops. Live providers, a physical drag from Explorer,
-full file-picker/download flows and a multi-monitor DPI transition remain unverified.
+prompt library and file drops.
+
+A live streaming request through a custom Anthropic Messages gateway identified
+a synthetic blue PNG correctly and reported input and output usage. Other
+endpoints and models were not tested live. The Windows transfer smoke test
+checked the composer file input, rejected malformed JSON, imported a valid
+chat, and downloaded JSON and Markdown in separate runs. On disk, JSON
+preserved the original file bytes and replaced stale extracted text. Markdown
+contained the title, message, filename and extracted text.
+
+### Manual checks still needed
+
+- Use the paperclip to select a PNG and Markdown file together. Cancel the
+  next selection and confirm both previews remain. Drag both from Explorer
+  into a fresh draft and check that neither file opens or sends automatically.
+- In Data & diagnostics, export JSON then Markdown with separate clicks.
+  Check both downloads, then select the downloaded JSON in the native picker.
+  Confirm a new conversation opens from the sidebar with intact attachments.
+- Move the window between monitors with different scaling while a dropdown
+  or dialog is open. Confirm positioning, scrolling and click targets after
+  moving back. Forced WebView2 scaling tests do not exercise this transition.
+
+### Transfer smoke test
+
+Use an isolated target and test profile. Run once per format, closing the
+window between runs. The test supplies File objects to the actual inputs.
+It bypasses native dialogs and uses the normal WebView2 download path.
+Check Downloads after each run. A second automatic download was suppressed
+in the same session, so a download request alone does not establish success.
+
+```powershell
+npm run build
+$env:CARGO_TARGET_DIR = "$PWD/target/transfer-preview"
+node -e "const fs=require('node:fs');fs.cpSync('dist','target/transfer-ui',{recursive:true});fs.copyFileSync('tests/transfer.js','target/transfer-ui/transfer.js');fs.appendFileSync('target/transfer-ui/index.html','<script type=module data-format=JSON src=/transfer.js></script>')"
+npm run tauri build -- --debug --no-bundle --config '{"identifier":"dev.cairn.transferjsonqa","build":{"beforeBuildCommand":"","frontendDist":"../target/transfer-ui"}}'
+Start-Process ./target/transfer-preview/debug/cairn-desktop.exe
+```
+
+For Markdown change `data-format=JSON` to `data-format=Markdown` and
+`transferjsonqa` to `transfermdqa`. Expect a QA transfer chat with
+`note.md` containing `Cairn transfer test` in each download.
 
 ### File drop smoke test
 

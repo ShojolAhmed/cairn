@@ -42,7 +42,7 @@ These extend the decisions in [DECISIONS.md](DECISIONS.md) and
   recovery, rotating logs with redaction, OS-vault secrets
 - Settings: general, providers, data & diagnostics, about
 
-## Phase 2 — Richer conversations (implemented on the phase branch, verification ongoing)
+## Phase 2 — Richer conversations (implemented, manual Windows checks pending)
 
 - [x] Drag images and documents into chat or select multiple files with the
   paperclip. Both paths share cancellable previews and attachment limits.
@@ -62,8 +62,14 @@ These extend the decisions in [DECISIONS.md](DECISIONS.md) and
 - [x] Reusable composer prompts and global system-prompt presets.
 - [x] Incremental reply estimates and provider-reported usage where available.
 
-Remaining verification includes live provider compatibility, end-to-end file
-downloads, Explorer drag-and-drop and multi-monitor DPI transitions. See [Phase 2 notes](PHASE2.md).
+Verified streaming vision and usage on one live Anthropic-compatible gateway.
+Windows WebView2 tests exercised file inputs, invalid and valid imports, and
+separate JSON and Markdown downloads checked on disk. Both JSON directions
+enforce the same 1–10,000 message range.
+
+Manual checks remain for the native file dialogs, consecutive export clicks,
+Explorer drag-and-drop and mixed-DPI monitor transitions. See the
+[Phase 2 checklist](PHASE2.md#manual-checks-still-needed).
 
 ## Phase 3 — Tools & integrations (planned)
 
