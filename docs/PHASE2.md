@@ -103,7 +103,10 @@ chat, and downloaded JSON and Markdown in separate runs. On disk, JSON
 preserved the original file bytes and replaced stale extracted text. Markdown
 contained the title, message, filename and extracted text.
 
-### Manual checks still needed
+### Manual Windows checks
+
+The user confirmed that the following checks passed for Phase 2. Repeat them
+when changing file handling or display scaling.
 
 - Use the paperclip to select a PNG and Markdown file together. Cancel the
   next selection and confirm both previews remain. Drag both from Explorer
