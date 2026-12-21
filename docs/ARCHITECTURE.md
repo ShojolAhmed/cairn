@@ -67,7 +67,7 @@ All IPC payloads use `camelCase` JSON. Key types:
   `spawn_blocking`.
 - WAL journal mode, foreign keys on, `PRAGMA user_version` schema migrations.
 - Tables: `providers`, `conversations`, `messages`, `settings` (see
-  `store/migrations.rs`). Deleting a provider clears references to it in
+  `crates/cairn-core/migrations/` and `store/mod.rs`). Deleting a provider clears references to it in
   settings; deleting a conversation cascades to messages.
 - Built-in providers are seeded on first open with `INSERT OR IGNORE`-style
   semantics so user edits survive restarts, and deleting a built-in is blocked
@@ -239,3 +239,15 @@ secret store, and an active-generation registry.
 
 Adding a new preset that speaks an existing format only requires a new entry
 in `providers/builtin.rs` and a matching frontend tone mapping if desired.
+
+## Phase 2 extensions
+
+The [conversation guide](PHASE2.md) describes storage versions, limits and
+verification. Core validates files on the blocking pool, normalizes document
+text into user content, and passes image parts to protocol adapters. Preview
+jobs have cancellation tokens. The desktop shell forwards the job ID.
+`StreamChunk::Usage` carries optional input and output counts. Delta events
+include the running usage snapshot, and terminal messages persist final usage.
+The settings JSON stores reusable prompts with serde defaults for older rows.
+Search queries are bound parameters using quoted prefix terms. SQLite triggers
+maintain the FTS index in the same transaction as edits and deletions.

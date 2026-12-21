@@ -13,9 +13,6 @@
   max-width: none;
   max-height: none;
   padding: 0;
-  /* Concentric corners: the 32px close button (8px radius) is inset 8px from
-     the top and right edges, so 8px + 8px = the 16px outer radius. */
-  border-radius: var(--radius-xl);
   overflow: hidden;
   background: var(--surface-raised);
 }
@@ -131,21 +128,6 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--surface-raised);
-}
-
-.settings__topbar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: 48px;
-  padding: 0 var(--space-2);
-  border-bottom: 1px solid var(--line-faint);
-  background: var(--surface-raised);
-}
-
-.settings__close {
-  flex: none;
 }
 
 .settings-panel {
@@ -505,6 +487,23 @@
 .text-area--prompt.is-dirty {
   border-color: var(--accent-border);
 }
+
+.attachment-limits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.attachment-limits > div {
+  display: grid;
+  align-content: end;
+  grid-column: span 2;
+  gap: var(--space-1);
+}
+
+.attachment-limits > div:nth-child(n + 4) { grid-column: span 3; }
+.attachment-limits input { min-width: 0; }
 
 .prompt-footer {
   display: flex;
@@ -873,10 +872,6 @@ code.path-row__value {
     height: 32px;
     width: auto;
   }
-
-  .settings__topbar {
-    height: 48px;
-  }
 }
 
 @media (max-height: 690px) {
@@ -888,10 +883,6 @@ code.path-row__value {
   .panel-header {
     padding-top: var(--space-4);
     padding-bottom: var(--space-2);
-  }
-
-  .settings__topbar {
-    height: 48px;
   }
 
   .panel-title {
@@ -944,5 +935,61 @@ code.path-row__value {
   .path-row {
     grid-template-columns: 1fr;
     gap: var(--space-1);
+  }
+}
+
+/* Conversation transfer */
+.transfer {
+  container-type: inline-size;
+}
+
+.transfer .settings-section__intro {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.transfer .settings-section__intro > div {
+  flex: 1 1 220px;
+}
+
+.transfer .settings-section__intro > .btn {
+  margin: 0;
+}
+
+.transfer__export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 176px auto;
+  align-items: end;
+  gap: var(--space-3);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-4);
+}
+
+.transfer__export .segmented__item {
+  flex: auto;
+}
+
+.transfer__export .segmented:has(:disabled) {
+  opacity: 0.6;
+}
+
+.transfer__export .btn {
+  height: 38px;
+}
+
+.settings-panel .transfer > p {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 510px) {
+  .transfer__export {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .transfer__export > :first-child {
+    grid-column: 1 / -1;
   }
 }

@@ -14,7 +14,15 @@ use rusqlite::Connection;
 
 use crate::error::{AppError, AppResult};
 
-const MIGRATIONS: &[(u32, &str)] = &[(1, include_str!("../../migrations/0001_init.sql"))];
+const MIGRATIONS: &[(u32, &str)] = &[
+    (1, include_str!("../../migrations/0001_init.sql")),
+    (2, include_str!("../../migrations/0002_model.sql")),
+    (3, include_str!("../../migrations/0003_organization.sql")),
+    (4, include_str!("../../migrations/0004_attachments.sql")),
+    (5, include_str!("../../migrations/0005_search.sql")),
+    (6, include_str!("../../migrations/0006_usage.sql")),
+    (7, include_str!("../../migrations/0007_model_cleanup.sql")),
+];
 
 #[derive(Clone)]
 pub struct Database {
@@ -119,4 +127,42 @@ fn migrate(conn: &mut Connection) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+    #[tokio::test]
+    async fn phase_one_upgrade_backfills_and_maintains_search() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(MIGRATIONS[0].1).unwrap();
+            conn.execute_batch("PRAGMA user_version=1;
+ INSERT INTO conversations VALUES ('c','Original','t','t',1);
+ INSERT INTO messages(id,conversation_id,role,content,created_at,updated_at) VALUES('m','c','user','legacy','t','t');").unwrap();
+        }
+        for _ in 0..2 {
+            let db = Database::open(&path).await.unwrap();
+            let detail = db.get_conversation("c".into()).await.unwrap();
+            assert_eq!(detail.messages[0].content, "legacy");
+            assert!(detail.messages[0].attachments.is_empty());
+            assert!(detail.conversation.pinned);
+            assert_eq!(db.search_history("legac".into()).await.unwrap(), vec!["c"]);
+        }
+        let db = Database::open(&path).await.unwrap();
+        db.organize("c".into(), "Renamed".into(), "testing".into(), false)
+            .await
+            .unwrap();
+        assert!(db
+            .search_history("Original".into())
+            .await
+            .unwrap()
+            .is_empty());
+        db.delete_conversation("c".into()).await.unwrap();
+        for q in ["legacy", "testing", "Renamed"] {
+            assert!(db.search_history(q.into()).await.unwrap().is_empty())
+        }
+    }
 }

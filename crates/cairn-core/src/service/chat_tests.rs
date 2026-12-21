@@ -219,6 +219,11 @@ async fn handle_connection(mut socket: TcpStream) -> std::io::Result<()> {
             &json!({"choices":[{"delta":{"content":" from Cairn."}}]}).to_string(),
         )
         .await?;
+        send_sse(
+            &mut socket,
+            r#"{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":5}}"#,
+        )
+        .await?;
         send_sse(&mut socket, "[DONE]").await?;
         return Ok(());
     }
@@ -344,6 +349,7 @@ async fn begin_with_model(
         .find(|provider| !provider.builtin)
         .unwrap();
     let input = StartChatInput {
+        attachments: vec![],
         conversation_id,
         content: content.into(),
         provider_id: provider.id,
@@ -381,6 +387,7 @@ async fn streaming_turn_persists_reasoning_text_and_event_shape() {
             ChatEventPayload::Delta {
                 channel: DeltaChannel::Text,
                 delta,
+                ..
             } => Some(delta.as_str()),
             _ => None,
         })
@@ -408,6 +415,12 @@ async fn streaming_turn_persists_reasoning_text_and_event_shape() {
     assert_eq!(detail.messages.len(), 2);
     assert_eq!(detail.messages[0].role, Role::User);
     assert_eq!(detail.messages[1].status, MessageStatus::Complete);
+    assert_eq!(
+        (message.usage.input, message.usage.output),
+        (Some(7), Some(5))
+    );
+    assert!(message.usage.estimate > 0);
+    assert_eq!(detail.messages[1].usage, message.usage);
     assert_eq!(detail.messages[1].content, "Hello from Cairn.");
     assert_eq!(
         service
@@ -519,6 +532,7 @@ async fn stop_cancels_generation_and_keeps_partial_text() {
         if let ChatEventPayload::Delta {
             channel: DeltaChannel::Text,
             delta,
+            ..
         } = &event.payload
         {
             if delta == "Hello" {
@@ -723,6 +737,7 @@ async fn validates_selection_and_supports_models_and_connection_test() {
     // Unknown model is rejected before a conversation is created.
     let err = service
         .start_chat(StartChatInput {
+            attachments: vec![],
             conversation_id: None,
             content: "Hi".into(),
             provider_id: provider.id.clone(),
@@ -737,6 +752,7 @@ async fn validates_selection_and_supports_models_and_connection_test() {
     // Built-in without a key is not usable, with actionable guidance.
     let err = service
         .start_chat(StartChatInput {
+            attachments: vec![],
             conversation_id: None,
             content: "Hello".into(),
             provider_id: "openai".into(),
@@ -763,30 +779,37 @@ async fn validates_selection_and_supports_models_and_connection_test() {
 fn history_normalisation_merges_roles_and_drops_empty_placeholders() {
     let history = normalize_history(vec![
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "orphan".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::User,
             content: "First".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "   ".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::User,
             content: "Second".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "Answer one".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::Assistant,
             content: "Answer two".into(),
         },
         ProviderMessage {
+            attachments: vec![],
             role: ProviderRole::User,
             content: "Third".into(),
         },
@@ -795,14 +818,17 @@ fn history_normalisation_merges_roles_and_drops_empty_placeholders() {
         history,
         vec![
             ProviderMessage {
+                attachments: vec![],
                 role: ProviderRole::User,
                 content: "First\n\nSecond".into()
             },
             ProviderMessage {
+                attachments: vec![],
                 role: ProviderRole::Assistant,
                 content: "Answer one\n\nAnswer two".into()
             },
             ProviderMessage {
+                attachments: vec![],
                 role: ProviderRole::User,
                 content: "Third".into()
             },
@@ -818,4 +844,64 @@ fn titles_are_compact_and_bounded() {
     assert_eq!(title.chars().count(), 49);
     assert!(title.ends_with('…'));
     assert_eq!(heuristic_title("   "), "New conversation");
+}
+
+#[tokio::test]
+async fn override_controls_follow_up_and_document_search() {
+    let (service, _mock) = setup(true).await;
+    let mut first = begin(&service, None, "original").await;
+    let id = first.start.conversation_id.clone();
+    let provider = first.start.assistant_message.provider_id.clone().unwrap();
+    collect_until_terminal(&mut first).await;
+    service
+        .set_model_override(id.clone(), Some((provider.clone(), "mock-model-2".into())))
+        .await
+        .unwrap();
+    let mut next = service
+        .start_chat(StartChatInput {
+            conversation_id: Some(id.clone()),
+            provider_id: provider,
+            model: "mock-model".into(),
+            content: "question".into(),
+            attachments: vec![crate::Attachment {
+                name: "a.txt".into(),
+                mime: "text/plain".into(),
+                text: None,
+                data: "bmVlZGxl".into(),
+            }],
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        next.start.assistant_message.model_id.as_deref(),
+        Some("mock-model-2")
+    );
+    collect_until_terminal(&mut next).await;
+    assert_eq!(
+        service.search_history("needle".into()).await.unwrap(),
+        vec![id]
+    );
+}
+
+#[tokio::test]
+async fn removing_a_model_clears_its_override() {
+    let (service, _mock) = setup(true).await;
+    let mut first = begin(&service, None, "first").await;
+    let id = first.start.conversation_id.clone();
+    let provider = first.start.assistant_message.provider_id.clone().unwrap();
+    collect_until_terminal(&mut first).await;
+    service
+        .set_model_override(id.clone(), Some((provider.clone(), "mock-model-2".into())))
+        .await
+        .unwrap();
+    let mut config = service.db.get_provider(provider).await.unwrap();
+    config.models.retain(|m| m != "mock-model-2");
+    service.db.save_provider(config, 100).await.unwrap();
+    assert!(service
+        .get_conversation(id)
+        .await
+        .unwrap()
+        .conversation
+        .model_override
+        .is_none());
 }

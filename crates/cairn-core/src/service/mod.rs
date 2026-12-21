@@ -35,6 +35,7 @@ pub struct AppService {
     paths: AppPaths,
     secrets: Arc<dyn SecretStore>,
     hub: Arc<ProviderHub>,
+    previews: Arc<Mutex<HashMap<String, CancellationToken>>>,
     active: Arc<Mutex<HashMap<String, ActiveGeneration>>>,
 }
 
@@ -75,6 +76,7 @@ impl AppService {
             paths,
             secrets,
             hub,
+            previews: Arc::default(),
             active: Arc::new(Mutex::new(HashMap::new())),
         };
         let providers = service.db.list_providers().await?;
@@ -103,8 +105,13 @@ impl AppService {
         let settings = self.db.load_settings().await?;
         let providers = self.db.list_providers().await?;
         let conversations = self.db.list_conversations().await?;
+        use crate::models::AttachmentLimits;
         Ok(BootstrapPayload {
             app: self.app_info(),
+            attachment_max: AttachmentLimits::MAX,
+            attachment_defaults: AttachmentLimits::default(),
+            inline_rules: crate::providers::limits::rules(),
+            archive_bytes: conversations::MAX_EXPORT,
             settings,
             providers,
             conversations,
@@ -131,6 +138,17 @@ impl AppService {
     }
 
     pub async fn update_settings(&self, settings: AppSettings) -> AppResult<AppSettings> {
+        settings.attachment_limits.validate()?;
+        if settings.prompts.len() > 100
+            || settings.prompts.iter().any(|p| {
+                p.title.trim().is_empty()
+                    || p.title.chars().count() > 80
+                    || p.body.trim().is_empty()
+                    || p.body.chars().count() > MAX_SYSTEM_PROMPT_CHARS
+            })
+        {
+            return Err(AppError::Validation("Save up to 100 prompts with titles up to 80 characters and text up to 12,000 characters.".into()));
+        }
         if settings.system_prompt.chars().count() > MAX_SYSTEM_PROMPT_CHARS {
             return Err(AppError::Validation(format!(
                 "The system prompt is too long. Keep it under {MAX_SYSTEM_PROMPT_CHARS} characters."

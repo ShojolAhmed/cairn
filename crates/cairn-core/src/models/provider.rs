@@ -213,6 +213,7 @@ pub struct ConnectionTestResult {
 /// Lightweight protocol-neutral chat message used by all adapters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderMessage {
+    pub attachments: Vec<super::Attachment>,
     pub role: ProviderRole,
     pub content: String,
 }
@@ -235,6 +236,7 @@ impl ProviderRole {
 /// One incremental piece produced by a provider.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamChunk {
+    Usage(Option<u64>, Option<u64>),
     Text(String),
     Reasoning(String),
 }

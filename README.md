@@ -5,7 +5,7 @@ Gemini, OpenRouter, Ollama, and any OpenAI-compatible gateway into one focused
 window with streaming chat, persistent history, first-class reasoning display,
 and privacy-first credential storage.
 
-This repository contains **Phase 1**: the application shell, themes, provider
+This branch adds [Phase 2 richer conversations](docs/PHASE2.md) to **Phase 1**: the application shell, themes, provider
 configuration (including advanced custom providers), streaming chat,
 conversation history, and settings. It is built with Rust (Tauri 2 + a
 transport-agnostic core crate) and React 19 / TypeScript / Vite.
@@ -127,7 +127,8 @@ docs/                   Architecture, provider protocols, decisions, roadmap
 
 ## Status
 
-Phase 1 is implemented and verified locally:
+The following checks describe the original Phase 1 baseline. See the
+[Phase 2 notes](docs/PHASE2.md) for current coverage.
 
 - `cargo test --workspace` — 45 tests passing (core unit tests, mock HTTP/SSE
   streaming chat, stop/regenerate/edit flows, provider validation, storage)

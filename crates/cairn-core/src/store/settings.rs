@@ -55,8 +55,14 @@ mod tests {
         assert!(defaults.active_provider_id.is_none());
 
         let mut updated = defaults.clone();
+        updated.attachment_limits = crate::AttachmentLimits::MAX;
         updated.theme = ThemePreference::Dark;
         updated.send_shortcut = SendShortcut::ModEnter;
+        updated.prompts.push(crate::SavedPrompt {
+            title: "Test".into(),
+            body: "Be brief".into(),
+            system: true,
+        });
         updated.active_provider_id = Some("openai".into());
         updated.active_model = Some("gpt-test".into());
         db.save_settings(updated.clone()).await.unwrap();

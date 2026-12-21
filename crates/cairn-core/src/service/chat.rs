@@ -44,6 +44,16 @@ enum Finish {
     Failed(AppError),
 }
 
+// Measuring JSON and inspecting image headers can be expensive for long chats.
+async fn checked_request(request: ProviderRequest) -> AppResult<ProviderRequest> {
+    tokio::task::spawn_blocking(move || {
+        crate::providers::limits::validate(&request)?;
+        Ok(request)
+    })
+    .await
+    .map_err(|e| AppError::Storage(e.to_string()))?
+}
+
 fn validate_content(raw: &str) -> AppResult<String> {
     let content = raw.trim();
     if content.is_empty() {
@@ -75,6 +85,8 @@ pub fn heuristic_title(content: &str) -> String {
 
 fn user_message(conversation_id: &str, content: &str, now: &str) -> Message {
     Message {
+        usage: Default::default(),
+        attachments: vec![],
         id: new_id(),
         conversation_id: conversation_id.to_string(),
         role: Role::User,
@@ -96,6 +108,8 @@ fn assistant_placeholder(
     now: &str,
 ) -> Message {
     Message {
+        usage: Default::default(),
+        attachments: vec![],
         id: new_id(),
         conversation_id: conversation_id.to_string(),
         role: Role::Assistant,
@@ -108,6 +122,22 @@ fn assistant_placeholder(
         created_at: now.to_string(),
         updated_at: now.to_string(),
     }
+}
+
+// Only extracted document text is sent. Avoid copying the original file into history.
+fn provider_attachments(files: &[crate::Attachment]) -> Vec<crate::Attachment> {
+    files
+        .iter()
+        .map(|file| match &file.text {
+            None => file.clone(),
+            Some(text) => crate::Attachment {
+                name: file.name.clone(),
+                mime: file.mime.clone(),
+                text: Some(text.clone()),
+                data: String::new(),
+            },
+        })
+        .collect()
 }
 
 /// Convert stored messages into provider history. Empty assistant placeholders
@@ -125,6 +155,7 @@ fn messages_to_history(messages: &[Message]) -> Vec<ProviderMessage> {
                 Role::Assistant => ProviderRole::Assistant,
             };
             Some(ProviderMessage {
+                attachments: provider_attachments(&message.attachments),
                 role,
                 content: message.content.clone(),
             })
@@ -139,13 +170,22 @@ fn messages_to_history(messages: &[Message]) -> Vec<ProviderMessage> {
 /// assistant message (if malformed data ever produces one) is dropped.
 pub fn normalize_history(messages: Vec<ProviderMessage>) -> Vec<ProviderMessage> {
     let mut out: Vec<ProviderMessage> = Vec::new();
-    for message in messages {
+    for mut message in messages {
+        for file in &message.attachments {
+            if let Some(text) = &file.text {
+                message
+                    .content
+                    .push_str(&format!("\n\nAttached document ({})\n{}", file.name, text));
+            }
+        }
+        message.attachments.retain(|a| a.text.is_none());
         if message.content.trim().is_empty() {
             continue;
         }
         match out.last_mut() {
             Some(last) if last.role == message.role => {
                 last.content.push_str("\n\n");
+                last.attachments.extend(message.attachments);
                 last.content.push_str(message.content.trim());
             }
             _ => out.push(message),
@@ -162,7 +202,23 @@ pub fn normalize_history(messages: Vec<ProviderMessage>) -> Vec<ProviderMessage>
 
 impl AppService {
     /// Send a new user message and begin streaming the assistant reply.
-    pub async fn start_chat(&self, input: StartChatInput) -> AppResult<ChatStreamHandle> {
+    pub async fn start_chat(&self, mut input: StartChatInput) -> AppResult<ChatStreamHandle> {
+        if let Some(id) = input.conversation_id.clone() {
+            if let Some(choice) = self.db.get_summary(id).await?.model_override {
+                (input.provider_id, input.model) = choice;
+            }
+        }
+
+        if !input.attachments.is_empty() {
+            input.attachments = crate::media::prepare(
+                input.attachments,
+                self.db.load_settings().await?.attachment_limits,
+            )
+            .await?;
+            if input.content.trim().is_empty() {
+                input.content = "Describe the attached files.".into();
+            }
+        }
         let content = validate_content(&input.content)?;
         let mut request = self
             .prepare_generation(&input.provider_id, &input.model)
@@ -170,33 +226,41 @@ impl AppService {
         let now = now_iso();
         let request_id = new_id();
 
-        let (conversation_id, user, assistant, summary, history) = match input.conversation_id {
+        let (conversation_id, user, assistant, summary) = match input.conversation_id {
             Some(conversation_id) => {
                 self.cancel_conversation(&conversation_id);
                 let detail = self.db.get_conversation(conversation_id.clone()).await?;
                 let mut raw = messages_to_history(&detail.messages);
                 raw.push(ProviderMessage {
+                    attachments: provider_attachments(&input.attachments),
                     role: ProviderRole::User,
                     content: content.clone(),
                 });
                 let history = normalize_history(raw);
-                let user = user_message(&conversation_id, &content, &now);
+                request.messages = history;
+                request = checked_request(request).await?;
+                let mut user = user_message(&conversation_id, &content, &now);
+                user.attachments = input.attachments;
                 let assistant =
                     assistant_placeholder(&conversation_id, &input.provider_id, &input.model, &now);
                 let summary = self
                     .db
                     .append_turn(conversation_id.clone(), user.clone(), assistant.clone())
                     .await?;
-                (conversation_id, user, assistant, summary, history)
+                (conversation_id, user, assistant, summary)
             }
             None => {
                 let conversation_id = new_id();
                 let history = normalize_history(vec![ProviderMessage {
+                    attachments: provider_attachments(&input.attachments),
                     role: ProviderRole::User,
                     content: content.clone(),
                 }]);
                 let title = heuristic_title(&content);
-                let user = user_message(&conversation_id, &content, &now);
+                request.messages = history;
+                request = checked_request(request).await?;
+                let mut user = user_message(&conversation_id, &content, &now);
+                user.attachments = input.attachments;
                 let assistant =
                     assistant_placeholder(&conversation_id, &input.provider_id, &input.model, &now);
                 let summary = self
@@ -208,11 +272,10 @@ impl AppService {
                         assistant.clone(),
                     )
                     .await?;
-                (conversation_id, user, assistant, summary, history)
+                (conversation_id, user, assistant, summary)
             }
         };
 
-        request.messages = history;
         self.remember_conversation(&conversation_id).await;
         Ok(self.spawn_generation(
             request_id,
@@ -225,7 +288,19 @@ impl AppService {
     }
 
     /// Replace a user message, discard everything after it, and regenerate.
-    pub async fn edit_and_resend(&self, input: EditAndResendInput) -> AppResult<ChatStreamHandle> {
+    pub async fn edit_and_resend(
+        &self,
+        mut input: EditAndResendInput,
+    ) -> AppResult<ChatStreamHandle> {
+        if let Some(choice) = self
+            .db
+            .get_summary(input.conversation_id.clone())
+            .await?
+            .model_override
+        {
+            (input.provider_id, input.model) = choice;
+        }
+
         let content = validate_content(&input.content)?;
         let mut request = self
             .prepare_generation(&input.provider_id, &input.model)
@@ -246,10 +321,12 @@ impl AppService {
         }
         let mut raw = messages_to_history(&detail.messages[..index]);
         raw.push(ProviderMessage {
+            attachments: provider_attachments(&detail.messages[index].attachments),
             role: ProviderRole::User,
             content: content.clone(),
         });
         request.messages = normalize_history(raw);
+        request = checked_request(request).await?;
 
         let now = now_iso();
         let request_id = new_id();
@@ -288,7 +365,16 @@ impl AppService {
 
     /// Replace an assistant message (and anything after it) with a fresh reply
     /// to the same preceding user prompt.
-    pub async fn regenerate(&self, input: RegenerateInput) -> AppResult<ChatStreamHandle> {
+    pub async fn regenerate(&self, mut input: RegenerateInput) -> AppResult<ChatStreamHandle> {
+        if let Some(choice) = self
+            .db
+            .get_summary(input.conversation_id.clone())
+            .await?
+            .model_override
+        {
+            (input.provider_id, input.model) = choice;
+        }
+
         let detail = self
             .db
             .get_conversation(input.conversation_id.clone())
@@ -316,6 +402,7 @@ impl AppService {
             .prepare_generation(&input.provider_id, &input.model)
             .await?;
         request.messages = history;
+        request = checked_request(request).await?;
 
         let now = now_iso();
         let request_id = new_id();
@@ -537,8 +624,7 @@ async fn emit_delta(
     tx: &mpsc::Sender<ChatStreamEvent>,
     events_open: &mut bool,
     request_id: &str,
-    conversation_id: &str,
-    message_id: &str,
+    assistant: &Message,
     channel: DeltaChannel,
     delta: &str,
 ) {
@@ -547,10 +633,11 @@ async fn emit_delta(
     }
     let event = snapshot_event(
         request_id,
-        conversation_id,
-        message_id,
+        &assistant.conversation_id,
+        &assistant.id,
         ChatEventPayload::Delta {
             channel,
+            usage: assistant.usage,
             delta: delta.to_string(),
         },
     );
@@ -586,6 +673,7 @@ async fn run_generation(
 
     let mut content = String::new();
     let mut reasoning = String::new();
+    let mut output_chars = 0u64;
     let mut events_open = true;
     let mut last_snapshot = Instant::now();
 
@@ -607,27 +695,33 @@ async fn run_generation(
             };
             match item {
                 None => break,
+                Some(Ok(StreamChunk::Usage(input, output))) => {
+                    assistant.usage.input = input.or(assistant.usage.input);
+                    assistant.usage.output = output.or(assistant.usage.output);
+                }
                 Some(Ok(StreamChunk::Reasoning(delta))) => {
+                    output_chars += delta.chars().count() as u64;
+                    assistant.usage.estimate = output_chars.div_ceil(4);
                     reasoning.push_str(&delta);
                     emit_delta(
                         &tx,
                         &mut events_open,
                         &request_id,
-                        &conversation_id,
-                        &message_id,
+                        &assistant,
                         DeltaChannel::Reasoning,
                         &delta,
                     )
                     .await;
                 }
                 Some(Ok(StreamChunk::Text(delta))) => {
+                    output_chars += delta.chars().count() as u64;
+                    assistant.usage.estimate = output_chars.div_ceil(4);
                     content.push_str(&delta);
                     emit_delta(
                         &tx,
                         &mut events_open,
                         &request_id,
-                        &conversation_id,
-                        &message_id,
+                        &assistant,
                         DeltaChannel::Text,
                         &delta,
                     )
@@ -642,6 +736,7 @@ async fn run_generation(
                         message_id.clone(),
                         content.clone(),
                         reasoning.clone(),
+                        assistant.usage,
                         now_iso(),
                     )
                     .await

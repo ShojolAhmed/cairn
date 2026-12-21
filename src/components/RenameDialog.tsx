@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useCairn } from "../store/useCairn";
-import { Modal } from "./Modal";
-import { Spinner } from "./Primitives";
+import { DialogTopbar, Modal } from "./Modal";
+import { Spinner, Switch } from "./Primitives";
 
 export function RenameDialog() {
   const renameTargetId = useCairn((state) => state.renameTargetId);
@@ -10,12 +10,16 @@ export function RenameDialog() {
   const renameConversation = useCairn((state) => state.renameConversation);
 
   const target = conversations.find((item) => item.id === renameTargetId);
+  const [tags, setTags] = useState("");
+  const [archived, setArchived] = useState(false);
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (renameTargetId && target) {
+      setTags(target.tags);
+      setArchived(target.archived);
       setTitle(target.title);
       setError(null);
       setSaving(false);
@@ -42,13 +46,13 @@ export function RenameDialog() {
       setError("Keep titles under 120 characters.");
       return;
     }
-    if (cleaned === target.title) {
+    if (cleaned === target.title && tags === target.tags && archived === target.archived) {
       closeRename();
       return;
     }
     setSaving(true);
     setError(null);
-    const ok = await renameConversation(target.id, cleaned);
+    const ok = await renameConversation(target.id, cleaned, tags, archived);
     setSaving(false);
     if (!ok) setError("Cairn couldn’t rename that conversation. Check the log for details.");
   };
@@ -58,46 +62,82 @@ export function RenameDialog() {
       open
       onClose={close}
       labelledBy="rename-title"
-      className="rename-dialog"
+      className="dialog-panel"
       backdropClassName="modal-backdrop--top"
       initialFocus="first-input"
     >
-      <form onSubmit={(event) => void submit(event)}>
+      <DialogTopbar label="Close conversation organizer" onClose={close} disabled={saving}>
         <h2 id="rename-title" className="dialog-title">
-          Rename conversation
+          Organize conversation
         </h2>
-        <p className="dialog-copy">A short, recognizable title makes it easier to find later.</p>
-        <label className="field-label" htmlFor="rename-input">
-          Title
-        </label>
-        <input
-          id="rename-input"
-          className={`text-input ${error ? "has-error" : ""}`}
-          type="text"
-          value={title}
-          maxLength={140}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            if (error) setError(null);
-          }}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? "rename-error" : undefined}
-        />
+      </DialogTopbar>
+      <form id="organize-chat" className="dialog-body" onSubmit={(event) => void submit(event)}>
+        <div className="dialog-field">
+          <label className="field-label" htmlFor="rename-input">
+            Title
+          </label>
+          <input
+            id="rename-input"
+            className={`text-input ${error ? "has-error" : ""}`}
+            type="text"
+            value={title}
+            maxLength={140}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              if (error) setError(null);
+            }}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "rename-error" : undefined}
+          />
+        </div>
+        <div className="dialog-field">
+          <label className="field-label" htmlFor="tags">
+            Tags
+          </label>
+          <input
+            id="tags"
+            placeholder="Separate tags with commas"
+            className="text-input"
+            maxLength={240}
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+          />
+        </div>
+        <div className="dialog-switch">
+          <div>
+            <label htmlFor="archive-chat" className="field-label">
+              Archived
+            </label>
+            <p className="field-hint">Hide this chat from the main list.</p>
+          </div>
+          <Switch
+            id="archive-chat"
+            label="Archived"
+            checked={archived}
+            onChange={setArchived}
+            disabled={saving}
+          />
+        </div>
         {error && (
           <p id="rename-error" className="field-error" role="alert">
             {error}
           </p>
         )}
-        <div className="dialog-actions">
-          <button type="button" className="btn btn--secondary" onClick={close} disabled={saving}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={saving || !title.trim()}>
-            {saving && <Spinner size={14} />}
-            Save title
-          </button>
-        </div>
       </form>
+      <footer className="dialog-footer">
+        <button type="button" className="btn btn--secondary" onClick={close} disabled={saving}>
+          Cancel
+        </button>
+        <button
+          type="submit"
+          form="organize-chat"
+          className="btn btn--primary"
+          disabled={saving || !title.trim()}
+        >
+          {saving && <Spinner size={14} />}
+          Save changes
+        </button>
+      </footer>
     </Modal>
   );
 }

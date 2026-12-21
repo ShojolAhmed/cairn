@@ -91,7 +91,7 @@ export function ContextMenu() {
           onClick={() => openRename(item.id)}
         >
           <Pencil size={15} />
-          <span>Rename</span>
+          <span>Rename & organize</span>
         </button>
         <div className="context-menu__separator" role="separator" />
         <button

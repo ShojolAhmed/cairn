@@ -22,3 +22,22 @@ pub use models::*;
 pub use paths::AppPaths;
 pub use secrets::{KeyringSecretStore, SecretStore};
 pub use service::AppService;
+
+mod media;
+
+// Count the same compact JSON bytes as reqwest without allocating a second buffer.
+fn json_size(value: &impl serde::Serialize) -> AppResult<usize> {
+    struct Counter(usize);
+    impl std::io::Write for Counter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Counter(0);
+    serde_json::to_writer(&mut count, value).map_err(|e| AppError::Storage(e.to_string()))?;
+    Ok(count.0)
+}

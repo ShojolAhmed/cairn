@@ -12,6 +12,97 @@ export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="kbd">{children}</kbd>;
 }
 
+interface SelectProps<T extends string | number> {
+  id?: string;
+  label?: string;
+  icon?: ReactNode;
+  narrow?: boolean;
+  disabled?: boolean;
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}
+
+export function Select<T extends string | number>({
+  id,
+  label,
+  icon,
+  narrow,
+  disabled,
+  value,
+  options,
+  onChange,
+}: SelectProps<T>) {
+  const title = options.find((item) => item.value === value)?.label;
+  return (
+    <div
+      className={cx("select-wrap", narrow && "select-wrap--narrow", !!icon && "select-wrap--icon")}
+    >
+      {icon}
+      <select
+        className="select-input"
+        id={id}
+        aria-label={label}
+        title={title}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => {
+          const item = options[event.currentTarget.selectedIndex];
+          if (item) onChange(item.value);
+        }}
+      >
+        {options.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+      <span className="select-title" aria-hidden="true">
+        {title}
+      </span>
+    </div>
+  );
+}
+
+interface SegmentedProps<T extends string> {
+  label: string;
+  disabled?: boolean;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}
+
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: SegmentedProps<T>) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            disabled={disabled}
+            aria-checked={active}
+            className={cx("segmented__item", active && "is-active")}
+            onClick={() => {
+              if (!active) onChange(option.value);
+            }}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;

@@ -1,7 +1,7 @@
 # Roadmap
 
-Phase 1 is complete. The phases below are directional, not commitments; each
-one builds on `cairn-core` so new capabilities work across every transport.
+Phases 1 and 2 are complete. Phase 3 is next. Each phase builds on
+`cairn-core` so new capabilities work across every transport.
 
 ## Architectural guardrails
 
@@ -42,22 +42,34 @@ These extend the decisions in [DECISIONS.md](DECISIONS.md) and
   recovery, rotating logs with redaction, OS-vault secrets
 - Settings: general, providers, data & diagnostics, about
 
-## Phase 2 — Richer conversations (planned)
+## Phase 2 — Richer conversations (complete)
 
-- Message attachments (images and documents) with provider-specific encoding
-  and size limits
-- Document extraction for attached files (such as PDF, Office documents, plain
-  text, and Markdown) with clear handling for unsupported, scanned, or
-  encrypted files; extracted text is stored for preview, search, and later
-  retrieval
-- Per-conversation model/provider overrides and conversation branching
-- Conversation management: archive, folders or tags, and bulk cleanup alongside
-  pin, rename, and delete
-- Conversation export (Markdown/JSON) and import
-- Full-text search across message bodies and conversation metadata (SQLite
-  FTS5)
-- Prompt library and reusable system-prompt presets
-- Incremental token/usage accounting surfaced per message
+- [x] Drag images and documents into chat or select multiple files with the
+  paperclip. Both paths share cancellable previews and attachment limits.
+- [x] Configurable image and document sizes, image dimensions, file count
+  and combined size. Check the encoded request including history against
+  endpoint and model restrictions and a local memory budget. JSON transfer
+  has a separate 256 MiB budget and preserves original files.
+- [x] PNG, JPEG and WebP attachments with model checks, size limits and
+  protocol-specific encoding. Custom vision model recognition is limited.
+- [x] Preview and extract UTF-8 text, Markdown, PDF and Word DOCX body text.
+  Scans require external OCR. Encrypted or unreadable files return errors.
+- [x] Per-chat model/provider overrides and independent branches through a reply.
+- [x] Archive, tags, confirmed archive cleanup, pin, rename and delete.
+- [x] Markdown and JSON export, validated Cairn JSON import.
+- [x] SQLite FTS5 over titles, tags, message content, model/provider IDs,
+  filenames and extracted text.
+- [x] Reusable composer prompts and global system-prompt presets.
+- [x] Incremental reply estimates and provider-reported usage where available.
+
+Verified streaming vision and usage on one live Anthropic-compatible gateway.
+Windows WebView2 tests exercised file inputs, invalid and valid imports, and
+separate JSON and Markdown downloads checked on disk. Both JSON directions
+enforce the same 1–10,000 message range.
+
+Manual Windows checks passed for native file dialogs, consecutive exports,
+Explorer drag-and-drop and mixed-DPI monitor transitions. See the
+[Phase 2 verification notes](PHASE2.md#verification).
 
 ## Phase 3 — Tools & integrations (planned)
 

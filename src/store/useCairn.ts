@@ -7,6 +7,7 @@ import { applyTheme } from "../lib/theme";
 import type {
   AppInfo,
   AppSettings,
+  BootstrapPayload,
   ChatStartResult,
   ChatStreamEvent,
   ConversationDetail,
@@ -70,6 +71,8 @@ interface StreamState {
 const DEFAULT_SETTINGS: AppSettings = {
   theme: "system",
   sendShortcut: "enter",
+  attachmentLimits: { imageMb: 10, documentMb: 10, totalMb: 12, maxFiles: 4, imageSide: 4096 },
+  prompts: [],
   systemPrompt: "",
   activeProviderId: null,
   activeModel: null,
@@ -165,10 +168,7 @@ function reconcileSelection(
   const selection = resolveSelection(providers, settings);
   const nextProvider = selection?.provider.id ?? null;
   const nextModel = selection?.model ?? null;
-  if (
-    settings.activeProviderId === nextProvider &&
-    settings.activeModel === nextModel
-  ) {
+  if (settings.activeProviderId === nextProvider && settings.activeModel === nextModel) {
     return { settings, changed: false, selection };
   }
   return {
@@ -193,6 +193,7 @@ function reduceEvent(state: StreamState, event: ChatStreamEvent): Partial<Stream
         ? { ...target, content: target.content + event.delta }
         : { ...target, reasoning: target.reasoning + event.delta };
     const messages = [...detail.messages];
+    updated.usage = event.usage;
     messages[index] = updated;
     return {
       details: {
@@ -231,10 +232,7 @@ function applyStartResult(
   let messages: Message[];
 
   if (target.kind === "new" || !existing) {
-    messages = [
-      ...(result.userMessage ? [result.userMessage] : []),
-      result.assistantMessage,
-    ];
+    messages = [...(result.userMessage ? [result.userMessage] : []), result.assistantMessage];
   } else if (target.kind === "append") {
     const withoutNew = existing.messages.filter(
       (message) =>
@@ -248,10 +246,17 @@ function applyStartResult(
   } else if (target.kind === "edit") {
     const index = existing.messages.findIndex((message) => message.id === target.anchorId);
     const head = existing.messages.slice(0, index === -1 ? existing.messages.length : index);
-    messages = [...head, ...(result.userMessage ? [result.userMessage] : []), result.assistantMessage];
+    messages = [
+      ...head,
+      ...(result.userMessage ? [result.userMessage] : []),
+      result.assistantMessage,
+    ];
   } else {
     const index = existing.messages.findIndex((message) => message.id === target.anchorId);
-    const head = existing.messages.slice(0, index === -1 ? Math.max(0, existing.messages.length - 1) : index);
+    const head = existing.messages.slice(
+      0,
+      index === -1 ? Math.max(0, existing.messages.length - 1) : index,
+    );
     messages = [...head, result.assistantMessage];
   }
 
@@ -292,6 +297,7 @@ function applyStartResult(
     activeConversationId: conversationId,
     loadingConversationId:
       state.loadingConversationId === conversationId ? null : state.loadingConversationId,
+    files: omitKeys(state.files, draftKey),
     drafts: omitKeys(state.drafts, draftKey),
     starting: false,
     mobileSidebarOpen: false,
@@ -302,6 +308,10 @@ function applyStartResult(
 interface CairnState {
   phase: "loading" | "ready" | "fatal";
   bootError: ErrorPayload | null;
+  attachmentPolicy: Pick<
+    BootstrapPayload,
+    "attachmentMax" | "attachmentDefaults" | "inlineRules" | "archiveBytes"
+  > | null;
   app: AppInfo | null;
   settings: AppSettings;
   providers: ProviderConfig[];
@@ -309,6 +319,7 @@ interface CairnState {
   details: Record<string, ConversationDetail>;
   activeConversationId: string | null;
   loadingConversationId: string | null;
+  files: Record<string, import("../types").Attachment[]>;
   drafts: Record<string, string>;
   activeStreams: Record<string, ActiveStream>;
   pendingStartConversations: Record<string, true>;
@@ -343,7 +354,12 @@ interface CairnState {
   stopGeneration: () => Promise<void>;
   editAndResend: (messageId: string, content: string) => Promise<boolean>;
   regenerateMessage: (assistantMessageId: string) => Promise<boolean>;
-  renameConversation: (id: string, title: string) => Promise<boolean>;
+  renameConversation: (
+    id: string,
+    title: string,
+    tags: string,
+    archived: boolean,
+  ) => Promise<boolean>;
   togglePinned: (id: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
   clearAllConversations: () => Promise<void>;
@@ -388,6 +404,16 @@ interface CairnState {
 const initialCollapsed = readStoredBool(SIDEBAR_COLLAPSED_KEY, false);
 const initialWidth = readStoredNumber(SIDEBAR_WIDTH_KEY, 288, 236, 400);
 
+export function chatChoice(state: CairnState) {
+  return state.conversations.find((c) => c.id === state.activeConversationId)?.modelOverride;
+}
+export function chatSelection(state: CairnState) {
+  const choice = chatChoice(state);
+  return resolveSelection(
+    state.providers,
+    choice ? { activeProviderId: choice[0], activeModel: choice[1] } : state.settings,
+  );
+}
 function noProviderToast(state: CairnState) {
   const focusId = state.settings.activeProviderId;
   state.pushToast({
@@ -405,6 +431,7 @@ function noProviderToast(state: CairnState) {
 export const useCairn = create<CairnState>((set, get) => ({
   phase: "loading",
   bootError: null,
+  attachmentPolicy: null,
   app: null,
   settings: DEFAULT_SETTINGS,
   providers: [],
@@ -412,6 +439,7 @@ export const useCairn = create<CairnState>((set, get) => ({
   details: {},
   activeConversationId: null,
   loadingConversationId: null,
+  files: {},
   drafts: {},
   activeStreams: {},
   pendingStartConversations: {},
@@ -450,6 +478,12 @@ export const useCairn = create<CairnState>((set, get) => ({
       }
       set({
         phase: "ready",
+        attachmentPolicy: {
+          attachmentMax: payload.attachmentMax,
+          attachmentDefaults: payload.attachmentDefaults,
+          inlineRules: payload.inlineRules,
+          archiveBytes: payload.archiveBytes,
+        },
         app: payload.app,
         settings,
         providers: payload.providers,
@@ -461,7 +495,10 @@ export const useCairn = create<CairnState>((set, get) => ({
       });
       if (reconciled.changed || settings !== payload.settings) {
         api.updateSettings(settings).catch((error) => {
-          void api.logFrontendEvent("warn", `initial settings sync failed: ${toErrorPayload(error).code}`);
+          void api.logFrontendEvent(
+            "warn",
+            `initial settings sync failed: ${toErrorPayload(error).code}`,
+          );
         });
       }
       if (lastId) {
@@ -469,7 +506,10 @@ export const useCairn = create<CairnState>((set, get) => ({
       }
     } catch (error) {
       const payload = toErrorPayload(error);
-      void api.logFrontendEvent("error", `bootstrap failed: ${payload.code} (${payload.message.slice(0, 200)})`);
+      void api.logFrontendEvent(
+        "error",
+        `bootstrap failed: ${payload.code} (${payload.message.slice(0, 200)})`,
+      );
       set({ phase: "fatal", bootError: payload });
     }
   },
@@ -529,12 +569,14 @@ export const useCairn = create<CairnState>((set, get) => ({
       set((state) => ({
         details: { ...state.details, [id]: detail },
         conversations: upsertConversation(state.conversations, detail.conversation),
-        loadingConversationId: state.loadingConversationId === id ? null : state.loadingConversationId,
+        loadingConversationId:
+          state.loadingConversationId === id ? null : state.loadingConversationId,
       }));
     } catch (error) {
       const payload = toErrorPayload(error);
       set((state) => ({
-        loadingConversationId: state.loadingConversationId === id ? null : state.loadingConversationId,
+        loadingConversationId:
+          state.loadingConversationId === id ? null : state.loadingConversationId,
         conversations:
           payload.code === "not_found"
             ? state.conversations.filter((item) => item.id !== id)
@@ -584,11 +626,11 @@ export const useCairn = create<CairnState>((set, get) => ({
     const conversationId = state.activeConversationId;
     const draftKey = conversationId ?? NEW_KEY;
     const text = (override ?? state.drafts[draftKey] ?? "").trim();
-    if (!text) return;
+    if (!text && !state.files[draftKey]?.length) return;
     if (conversationId && state.activeStreams[conversationId]) return;
     if (conversationId && state.loadingConversationId === conversationId) return;
 
-    const selection = resolveSelection(state.providers, state.settings);
+    const selection = chatSelection(state);
     if (!selection) {
       noProviderToast(state);
       return;
@@ -602,6 +644,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     try {
       const result = await api.startChat({
         conversationId,
+        attachments: state.files[draftKey] ?? [],
         content: text,
         providerId: selection.provider.id,
         model: selection.model,
@@ -629,8 +672,7 @@ export const useCairn = create<CairnState>((set, get) => ({
         action: suggestsProviderSettings(payload)
           ? {
               label: "Provider settings",
-              onClick: () =>
-                useCairn.getState().openSettings("providers", selection.provider.id),
+              onClick: () => useCairn.getState().openSettings("providers", selection.provider.id),
             }
           : undefined,
       });
@@ -660,7 +702,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     const text = content.trim();
     if (!conversationId || !text || state.starting) return false;
     if (state.activeStreams[conversationId]) return false;
-    const selection = resolveSelection(state.providers, state.settings);
+    const selection = chatSelection(state);
     if (!selection) {
       noProviderToast(state);
       return false;
@@ -700,8 +742,7 @@ export const useCairn = create<CairnState>((set, get) => ({
         action: suggestsProviderSettings(payload)
           ? {
               label: "Provider settings",
-              onClick: () =>
-                useCairn.getState().openSettings("providers", selection.provider.id),
+              onClick: () => useCairn.getState().openSettings("providers", selection.provider.id),
             }
           : undefined,
       });
@@ -718,7 +759,7 @@ export const useCairn = create<CairnState>((set, get) => ({
     if (!detail || !detail.messages.some((message) => message.id === assistantMessageId)) {
       return false;
     }
-    const selection = resolveSelection(state.providers, state.settings);
+    const selection = chatSelection(state);
     if (!selection) {
       noProviderToast(state);
       return false;
@@ -757,8 +798,7 @@ export const useCairn = create<CairnState>((set, get) => ({
         action: suggestsProviderSettings(payload)
           ? {
               label: "Provider settings",
-              onClick: () =>
-                useCairn.getState().openSettings("providers", selection.provider.id),
+              onClick: () => useCairn.getState().openSettings("providers", selection.provider.id),
             }
           : undefined,
       });
@@ -766,9 +806,9 @@ export const useCairn = create<CairnState>((set, get) => ({
     }
   },
 
-  renameConversation: async (id, title) => {
+  renameConversation: async (id, title, tags, archived) => {
     try {
-      const summary = await api.renameConversation(id, title);
+      const summary = await api.organize(id, title, tags, archived);
       set((state) => ({
         conversations: upsertConversation(state.conversations, summary),
         details: state.details[id]
@@ -847,6 +887,7 @@ export const useCairn = create<CairnState>((set, get) => ({
         activeStreams: {},
         pendingEvents: {},
         pendingStartConversations: {},
+        files: {},
         drafts: {},
         loadingConversationId: null,
         settings: { ...state.settings, lastConversationId: null },
@@ -917,7 +958,26 @@ export const useCairn = create<CairnState>((set, get) => ({
   },
 
   selectModel: async (providerId, model) => {
-    await get().updateSettings({ activeProviderId: providerId, activeModel: model });
+    const id = get().activeConversationId;
+    if (!id)
+      return get()
+        .updateSettings({ activeProviderId: providerId, activeModel: model })
+        .then(() => undefined);
+    try {
+      const summary = await api.setModelOverride(id, providerId ? [providerId, model] : null);
+      set((state) => ({
+        conversations: upsertConversation(state.conversations, summary),
+        details: state.details[id]
+          ? { ...state.details, [id]: { ...state.details[id], conversation: summary } }
+          : state.details,
+      }));
+    } catch (error) {
+      get().pushToast({
+        tone: "error",
+        title: "Could not change model",
+        message: toErrorPayload(error).message,
+      });
+    }
   },
 
   saveProvider: async (draft) => {
@@ -929,7 +989,18 @@ export const useCairn = create<CairnState>((set, get) => ({
         ? [...state.providers, saved]
         : state.providers.map((provider) => (provider.id === saved.id ? saved : provider));
     const reconciled = reconcileSelection(providers, state.settings);
-    set({ providers, settings: reconciled.settings });
+    set({
+      providers,
+      settings: reconciled.settings,
+      conversations: state.conversations.map((c) =>
+        c.modelOverride &&
+        !providers.some(
+          (p) => p.id === c.modelOverride?.[0] && p.models.includes(c.modelOverride[1]),
+        )
+          ? { ...c, modelOverride: null }
+          : c,
+      ),
+    });
     if (reconciled.changed) {
       api.updateSettings(reconciled.settings).catch(() => undefined);
     }
@@ -951,7 +1022,18 @@ export const useCairn = create<CairnState>((set, get) => ({
       const state = get();
       const providers = state.providers.filter((provider) => provider.id !== id);
       const reconciled = reconcileSelection(providers, state.settings);
-      set({ providers, settings: reconciled.settings });
+      set({
+        providers,
+        settings: reconciled.settings,
+        conversations: state.conversations.map((c) =>
+          c.modelOverride &&
+          !providers.some(
+            (p) => p.id === c.modelOverride?.[0] && p.models.includes(c.modelOverride[1]),
+          )
+            ? { ...c, modelOverride: null }
+            : c,
+        ),
+      });
       if (reconciled.changed) {
         api.updateSettings(reconciled.settings).catch(() => undefined);
       }
@@ -1073,4 +1155,3 @@ export const useCairn = create<CairnState>((set, get) => ({
     }
   },
 }));
-

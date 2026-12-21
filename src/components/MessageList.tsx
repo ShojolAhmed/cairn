@@ -1,25 +1,46 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import {
-  Check,
-  CircleStop,
-  Copy,
-  Pencil,
-  RotateCcw,
-  Send,
-  Unplug,
-} from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Check, CircleStop, Copy, Pencil, GitBranch, RotateCcw, Send, Unplug } from "lucide-react";
 import { copyText, cx } from "../lib/format";
+import { api } from "../lib/api";
+import { toErrorPayload } from "../lib/errors";
 import { useCairn } from "../store/useCairn";
 import type { Message, ProviderConfig } from "../types";
+import { AttachmentPreview } from "./AttachmentPreview";
 import { ErrorCard } from "./ErrorCard";
 import { Markdown } from "./Markdown";
 import { ProviderMark, Spinner } from "./Primitives";
 import { ReasoningPanel } from "./ReasoningPanel";
+
+function BranchAction({ message, busy }: { message: Message; busy: boolean }) {
+  const [pending, setPending] = useState(false);
+  async function branch() {
+    setPending(true);
+    try {
+      const summary = await api.branch(message.conversationId, message.id);
+      useCairn.setState((state) => ({ conversations: [summary, ...state.conversations] }));
+      await useCairn.getState().selectConversation(summary.id);
+    } catch (error) {
+      useCairn.getState().pushToast({
+        tone: "error",
+        title: "Could not branch",
+        message: toErrorPayload(error).message,
+      });
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <button
+      className="msg-action"
+      disabled={busy || pending}
+      onClick={branch}
+      title="Copy this conversation through this reply"
+    >
+      <GitBranch size={14} />
+      <span>{pending ? "Branching…" : "Branch"}</span>
+    </button>
+  );
+}
 
 function CopyAction({ text, className }: { text: string; className?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -184,6 +205,9 @@ function UserMessage({ message, hasLaterMessages, canEdit }: UserMessageProps) {
   return (
     <article className="message message--user" aria-label="Your message">
       <div className="user-bubble">
+        {message.attachments.map((file, i) => (
+          <AttachmentPreview key={i} file={file} />
+        ))}
         <p>{message.content}</p>
       </div>
       <div className="message-actions message-actions--user">
@@ -193,7 +217,9 @@ function UserMessage({ message, hasLaterMessages, canEdit }: UserMessageProps) {
           className="msg-action"
           onClick={startEditing}
           disabled={!canEdit}
-          title={canEdit ? "Edit and resend" : "Wait for the current reply to finish before editing"}
+          title={
+            canEdit ? "Edit and resend" : "Wait for the current reply to finish before editing"
+          }
           aria-label="Edit message"
         >
           <Pencil size={14} />
@@ -278,7 +304,11 @@ function AssistantMessage({
       {!streaming && message.status === "stopped" && (
         <div className="assistant-note">
           <CircleStop size={14} aria-hidden="true" />
-          <span>{hasContent ? "Generation stopped. Partial reply kept." : "Generation stopped before a reply arrived."}</span>
+          <span>
+            {hasContent
+              ? "Generation stopped. Partial reply kept."
+              : "Generation stopped before a reply arrived."}
+          </span>
         </div>
       )}
       {!streaming && message.status === "interrupted" && (
@@ -303,8 +333,18 @@ function AssistantMessage({
         />
       )}
 
+      {(message.usage.output !== null || message.usage.estimate > 0) && (
+        <small
+          className="message-usage"
+          title="Approximate counts use four characters per token. Provider counts replace estimates when available."
+        >
+          {message.usage.input !== null && message.usage.input + " input · "}
+          {message.usage.output ?? "≈" + message.usage.estimate} output tokens
+        </small>
+      )}
       {!streaming && (
         <div className="message-actions message-actions--assistant">
+          {hasContent && <BranchAction message={message} busy={busy} />}
           {hasContent && <CopyAction text={message.content} />}
           <button
             type="button"

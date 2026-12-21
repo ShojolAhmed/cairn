@@ -15,6 +15,10 @@ pub struct AppInfo {
 #[serde(rename_all = "camelCase")]
 pub struct BootstrapPayload {
     pub app: AppInfo,
+    pub attachment_max: super::AttachmentLimits,
+    pub attachment_defaults: super::AttachmentLimits,
+    pub inline_rules: Vec<crate::providers::limits::InlineRule>,
+    pub archive_bytes: usize,
     pub settings: AppSettings,
     pub providers: Vec<ProviderConfig>,
     pub conversations: Vec<ConversationSummary>,

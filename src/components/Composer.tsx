@@ -1,22 +1,23 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import { ArrowUp, Square } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ArrowUp, Square, Paperclip, X } from "lucide-react";
+import type { useAttachments } from "./useAttachments";
 import { modKeyLabel } from "../lib/format";
 import { NEW_KEY, useCairn } from "../store/useCairn";
+import { AttachmentPreview } from "./AttachmentPreview";
+import { PromptLibrary } from "./PromptLibrary";
 import { ModelPicker } from "./ModelPicker";
 import { Kbd, Spinner } from "./Primitives";
 
 interface ComposerProps {
+  attachments: ReturnType<typeof useAttachments>;
   onOwnMessage: () => void;
 }
 
-export function Composer({ onOwnMessage }: ComposerProps) {
+export function Composer({ onOwnMessage, attachments }: ComposerProps) {
   const activeConversationId = useCairn((state) => state.activeConversationId);
   const draftKey = activeConversationId ?? NEW_KEY;
+  const { files, reading, attach, cancel } = attachments;
+  const picker = useRef<HTMLInputElement>(null);
   const draft = useCairn((state) => state.drafts[draftKey] ?? "");
   const loadingConversationId = useCairn((state) => state.loadingConversationId);
   const activeStream = useCairn((state) =>
@@ -36,7 +37,12 @@ export function Composer({ onOwnMessage }: ComposerProps) {
   const isStreaming = Boolean(activeStream);
   const isLoadingConversation =
     activeConversationId !== null && loadingConversationId === activeConversationId;
-  const canSend = draft.trim().length > 0 && !isStreaming && !starting && !isLoadingConversation;
+  const canSend =
+    !reading &&
+    (draft.trim().length > 0 || !!files?.length) &&
+    !isStreaming &&
+    !starting &&
+    !isLoadingConversation;
 
   useEffect(() => {
     if (!isStreaming) setStopping(false);
@@ -102,6 +108,41 @@ export function Composer({ onOwnMessage }: ComposerProps) {
   return (
     <div className="composer">
       <div className="composer__box">
+        <input
+          hidden
+          ref={picker}
+          type="file"
+          multiple
+          accept="image/png,image/jpeg,image/webp,.docx,.pdf,.txt,.md,.markdown"
+          onChange={(e) => {
+            const selected = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            void attach(selected);
+          }}
+        />
+        {!!files?.length && (
+          <div className="attachment-list">
+            {files.map((f, i) => (
+              <div key={i} className="attachment-chip">
+                <AttachmentPreview file={f} compact />
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm icon-btn--ghost"
+                  title={"Remove " + f.name}
+                  aria-label={"Remove " + f.name}
+                  disabled={starting || reading}
+                  onClick={() =>
+                    useCairn.setState((s) => ({
+                      files: { ...s.files, [draftKey]: files.filter((_, j) => i !== j) },
+                    }))
+                  }
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           className="composer__input"
@@ -118,6 +159,17 @@ export function Composer({ onOwnMessage }: ComposerProps) {
         <div className="composer__footer">
           <ModelPicker />
           <div className="composer__controls">
+            <PromptLibrary draft={draft} />
+            <button
+              type="button"
+              className="icon-btn icon-btn--md icon-btn--ghost"
+              title={reading ? "Cancel preview" : "Attach files or drop them into the chat"}
+              aria-label={reading ? "Cancel preview" : "Attach image or document"}
+              disabled={!reading && (starting || isLoadingConversation)}
+              onClick={() => (reading ? cancel() : picker.current?.click())}
+            >
+              {reading ? <Spinner size={15} /> : <Paperclip size={16} />}
+            </button>
             {!isStreaming && (
               <span className="composer__hint" title={hintTitle}>
                 {sendShortcut === "enter" ? (
@@ -159,9 +211,7 @@ export function Composer({ onOwnMessage }: ComposerProps) {
           </div>
         </div>
       </div>
-      <p className="composer__disclaimer">
-        Cairn can make mistakes. Check important information.
-      </p>
+      <p className="composer__disclaimer">Cairn can make mistakes. Check important information.</p>
     </div>
   );
 }

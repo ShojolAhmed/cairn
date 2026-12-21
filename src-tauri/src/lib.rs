@@ -86,6 +86,85 @@ async fn get_conversation(
 }
 
 #[tauri::command]
+async fn set_model_override(
+    state: State<'_, AppState>,
+    id: String,
+    choice: Option<(String, String)>,
+) -> Result<ConversationSummary, ErrorPayload> {
+    state
+        .service
+        .set_model_override(id, choice)
+        .await
+        .map_err(to_ipc)
+}
+
+#[tauri::command]
+async fn branch_conversation(
+    state: State<'_, AppState>,
+    source: String,
+    anchor: String,
+) -> Result<ConversationSummary, ErrorPayload> {
+    state.service.branch(source, anchor).await.map_err(to_ipc)
+}
+
+#[tauri::command]
+async fn organize(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    tags: String,
+    archived: bool,
+) -> Result<ConversationSummary, ErrorPayload> {
+    state
+        .service
+        .organize(id, title, tags, archived)
+        .await
+        .map_err(to_ipc)
+}
+
+#[tauri::command]
+fn cancel_preview(state: State<'_, AppState>, id: String) -> bool {
+    state.service.cancel_preview(id)
+}
+#[tauri::command]
+async fn preview_file(
+    state: State<'_, AppState>,
+    id: String,
+    file: cairn_core::Attachment,
+) -> Result<cairn_core::Attachment, ErrorPayload> {
+    state.service.preview_file(id, file).await.map_err(to_ipc)
+}
+
+#[tauri::command]
+async fn search_history(
+    state: State<'_, AppState>,
+    query: String,
+) -> Result<Vec<String>, ErrorPayload> {
+    state.service.search_history(query).await.map_err(to_ipc)
+}
+
+#[tauri::command]
+async fn export_chat(
+    state: State<'_, AppState>,
+    id: String,
+    markdown: bool,
+) -> Result<String, ErrorPayload> {
+    state
+        .service
+        .export_chat(id, markdown)
+        .await
+        .map_err(to_ipc)
+}
+
+#[tauri::command]
+async fn import_chat(
+    state: State<'_, AppState>,
+    data: String,
+) -> Result<ConversationSummary, ErrorPayload> {
+    state.service.import_chat(data).await.map_err(to_ipc)
+}
+
+#[tauri::command]
 async fn rename_conversation(
     state: State<'_, AppState>,
     id: String,
@@ -421,6 +500,14 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             get_conversation,
+            set_model_override,
+            branch_conversation,
+            organize,
+            cancel_preview,
+            preview_file,
+            search_history,
+            export_chat,
+            import_chat,
             rename_conversation,
             set_conversation_pinned,
             delete_conversation,

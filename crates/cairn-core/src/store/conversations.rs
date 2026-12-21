@@ -13,13 +13,13 @@ const SUMMARY_SELECT: &str = r#"
                WHERE m.conversation_id = c.id
                ORDER BY m.created_at DESC, m.rowid DESC
                LIMIT 1
-           ), '')
+           ), ''), c.override_provider, c.override_model,c.archived,c.tags
     FROM conversations c
 "#;
 
 const MESSAGE_SELECT: &str = r#"
     SELECT id, conversation_id, role, content, reasoning, status,
-           provider_id, model_id, error_json, created_at, updated_at
+           provider_id, model_id, error_json, created_at, updated_at, attachments, usage_json
     FROM messages
 "#;
 
@@ -60,6 +60,121 @@ impl Database {
         .await
     }
 
+    pub async fn branch(&self, source: String, anchor: String) -> AppResult<ConversationSummary> {
+        self.run(move |conn| {
+            let tx = conn.transaction()?;
+            let id = crate::models::new_id();
+            let now = crate::models::now_iso();
+            let mut history = fetch_messages(&tx, &source)?;
+            let end = history
+                .iter()
+                .position(|m| m.id == anchor && m.status != MessageStatus::Streaming)
+                .ok_or_else(|| AppError::Validation("Choose a saved message.".into()))?;
+            history.truncate(end + 1);
+            tx.execute(
+                "INSERT INTO conversations(id,title,created_at,updated_at,
+                    override_provider,override_model,tags)
+                 SELECT ?1,substr('Branch · '||title,1,120),?2,?2,override_provider,
+                    override_model,tags FROM conversations WHERE id=?3",
+                params![id, now, source],
+            )?;
+            for mut message in history {
+                message.id = crate::models::new_id();
+                message.conversation_id = id.clone();
+                insert_message_row(&tx, &message)?;
+            }
+            let result = fetch_summary(&tx, &id)?
+                .ok_or_else(|| AppError::NotFound("Branch missing.".into()))?;
+            tx.commit()?;
+            Ok(result)
+        })
+        .await
+    }
+    pub async fn set_model_override(
+        &self,
+        id: String,
+        choice: Option<(String, String)>,
+    ) -> AppResult<ConversationSummary> {
+        self.run(move |conn| {
+            let (provider, model) = choice.unzip();
+            conn.execute(
+                "UPDATE conversations SET override_provider=?,override_model=? WHERE id=?",
+                params![provider, model, id],
+            )?;
+            fetch_summary(conn, &id)?
+                .ok_or_else(|| AppError::NotFound("Conversation not found.".into()))
+        })
+        .await
+    }
+    pub(crate) async fn import_detail(
+        &self,
+        detail: ConversationDetail,
+    ) -> AppResult<ConversationSummary> {
+        self.run(move |conn| {
+            let tx = conn.transaction()?;
+            let c = detail.conversation;
+            tx.execute(
+                "INSERT INTO conversations (id,title,created_at,updated_at,pinned,archived,tags)
+                 VALUES (?,?,?,?,?,?,?)",
+                params![
+                    c.id,
+                    c.title,
+                    c.created_at,
+                    c.updated_at,
+                    c.pinned,
+                    c.archived,
+                    c.tags
+                ],
+            )?;
+            for message in detail.messages {
+                insert_message_row(&tx, &message)?;
+            }
+            let result = fetch_summary(&tx, &c.id)?
+                .ok_or_else(|| AppError::NotFound("Import missing.".into()))?;
+            tx.commit()?;
+            Ok(result)
+        })
+        .await
+    }
+    pub async fn search_history(&self, query: String) -> AppResult<Vec<String>> {
+        let terms = query
+            .split_whitespace()
+            .take(12)
+            .map(|s| format!("\"{}\"*", s.replace('"', "\"\"")))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        if terms.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.run(move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT DISTINCT conversation_id FROM history_fts
+ WHERE history_fts MATCH ?1 LIMIT 500",
+            )?;
+            let hits = stmt
+                .query_map([terms], |r| r.get(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(hits)
+        })
+        .await
+    }
+    pub async fn organize(
+        &self,
+        id: String,
+        title: String,
+        tags: String,
+        archived: bool,
+    ) -> AppResult<ConversationSummary> {
+        self.run(move |conn| {
+            conn.execute(
+                "UPDATE conversations SET title=?,tags=?,archived=? WHERE id=?",
+                params![title, tags, archived, id],
+            )?;
+            fetch_summary(conn, &id)?
+                .ok_or_else(|| AppError::NotFound("Conversation not found.".into()))
+        })
+        .await
+    }
     pub async fn rename_conversation(
         &self,
         id: String,
@@ -289,12 +404,13 @@ impl Database {
         message_id: String,
         content: String,
         reasoning: String,
+        usage: crate::Usage,
         updated_at: String,
     ) -> AppResult<()> {
         self.run(move |conn| {
             conn.execute(
-                "UPDATE messages SET content = ?1, reasoning = ?2, updated_at = ?3 WHERE id = ?4",
-                params![content, reasoning, updated_at, message_id],
+                "UPDATE messages SET content = ?1, reasoning = ?2, updated_at = ?3, usage_json=?5 WHERE id = ?4",
+                params![content, reasoning, updated_at, message_id,serde_json::to_string(&usage).map_err(|e|AppError::Storage(e.to_string()))?],
             )?;
             Ok(())
         })
@@ -314,7 +430,7 @@ impl Database {
             let changed = conn.execute(
                 "UPDATE messages
                  SET content = ?1, reasoning = ?2, status = ?3, provider_id = ?4,
-                     model_id = ?5, error_json = ?6, updated_at = ?7
+                     model_id = ?5, error_json = ?6, updated_at = ?7, usage_json=?9
                  WHERE id = ?8",
                 params![
                     message.content,
@@ -325,6 +441,8 @@ impl Database {
                     error_json,
                     message.updated_at,
                     message.id,
+                    serde_json::to_string(&message.usage)
+                        .map_err(|e| AppError::Storage(e.to_string()))?,
                 ],
             )?;
             if changed > 0 {
@@ -349,8 +467,8 @@ pub(crate) fn insert_message_row(conn: &Connection, message: &Message) -> AppRes
     conn.execute(
         "INSERT INTO messages (
              id, conversation_id, role, content, reasoning, status,
-             provider_id, model_id, error_json, created_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+             provider_id, model_id, error_json, created_at, updated_at, attachments, usage_json
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             message.id,
             message.conversation_id,
@@ -363,6 +481,9 @@ pub(crate) fn insert_message_row(conn: &Connection, message: &Message) -> AppRes
             error_json,
             message.created_at,
             message.updated_at,
+            serde_json::to_string(&message.attachments)
+                .map_err(|e| AppError::Storage(e.to_string()))?,
+            serde_json::to_string(&message.usage).map_err(|e| AppError::Storage(e.to_string()))?,
         ],
     )?;
     Ok(())
@@ -406,6 +527,9 @@ fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ConversationSummary> {
         title: row.get(1)?,
         created_at: row.get(2)?,
         updated_at: row.get(3)?,
+        model_override: row.get::<_, Option<String>>(7)?.zip(row.get(8)?),
+        archived: row.get(9)?,
+        tags: row.get(10)?,
         pinned: row.get::<_, i64>(4)? != 0,
         message_count: row.get::<_, i64>(5)?.max(0) as u64,
         preview: make_preview(&preview),
@@ -426,6 +550,10 @@ fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         .as_deref()
         .and_then(|raw| serde_json::from_str::<ErrorPayload>(raw).ok());
     Ok(Message {
+        usage: serde_json::from_str(&row.get::<_, String>(12)?).unwrap_or_default(),
+        attachments: serde_json::from_str(&row.get::<_, String>(11)?).map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(11, rusqlite::types::Type::Text, Box::new(e))
+        })?,
         id: row.get(0)?,
         conversation_id: row.get(1)?,
         role,
@@ -460,6 +588,8 @@ mod tests {
     fn message(conversation_id: &str, role: Role, content: &str, status: MessageStatus) -> Message {
         let now = now_iso();
         Message {
+            usage: Default::default(),
+            attachments: vec![],
             id: new_id(),
             conversation_id: conversation_id.to_string(),
             role,
@@ -489,6 +619,28 @@ mod tests {
             )
             .await
             .unwrap();
+        assert!(summary.model_override.is_none());
+        for provider in crate::providers::builtin::builtin_providers() {
+            db.save_provider(provider, 0).await.unwrap();
+        }
+        let choice = Some(("openai".to_string(), "test".to_string()));
+        db.set_model_override(cid.clone(), choice.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_summary(cid.clone()).await.unwrap().model_override,
+            choice
+        );
+        assert!(db
+            .set_model_override(cid.clone(), None)
+            .await
+            .unwrap()
+            .model_override
+            .is_none());
+        assert_eq!(
+            db.search_history("Hi".into()).await.unwrap(),
+            vec![cid.clone()]
+        );
         assert_eq!(summary.message_count, 2);
         assert_eq!(summary.preview, "Hi!");
         assert_eq!(db.list_conversations().await.unwrap().len(), 1);
@@ -560,6 +712,41 @@ mod tests {
         assert_eq!(detail.conversation.preview, "A complete answer.");
 
         // Pinning and renaming.
+        let saved = db
+            .organize(cid.clone(), "Work".into(), "design,research".into(), true)
+            .await
+            .unwrap();
+        assert_eq!(
+            db.search_history("resear".into()).await.unwrap(),
+            vec![cid.clone()]
+        );
+        assert_eq!(
+            db.search_history("Work".into()).await.unwrap(),
+            vec![cid.clone()]
+        );
+        assert!(saved.archived);
+        assert_eq!(saved.tags, "design,research");
+        let before = db.get_conversation(cid.clone()).await.unwrap();
+        let fork = db
+            .branch(cid.clone(), before.messages[0].id.clone())
+            .await
+            .unwrap();
+        let copy = db.get_conversation(fork.id.clone()).await.unwrap();
+        assert_eq!(copy.messages.len(), 1);
+        assert_ne!(copy.messages[0].id, before.messages[0].id);
+        assert!(db
+            .branch(fork.id.clone(), before.messages[0].id.clone())
+            .await
+            .is_err());
+        db.delete_conversation(fork.id).await.unwrap();
+        assert_eq!(
+            db.get_conversation(cid.clone())
+                .await
+                .unwrap()
+                .messages
+                .len(),
+            before.messages.len()
+        );
         let pinned = db.set_conversation_pinned(cid.clone(), true).await.unwrap();
         assert!(pinned.pinned);
         let renamed = db
